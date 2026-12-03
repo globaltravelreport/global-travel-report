@@ -5,7 +5,7 @@ import { RssIcon } from 'lucide-react';
 import { SafeSearchParamsProvider } from '@/components/ui/SearchParamsProvider';
 
 export const metadata: Metadata = {
-  title: 'RSS Feeds - Global Travel Report',
+  title: 'RSS Feeds',
   description: 'Subscribe to our RSS feeds to stay updated with the latest travel stories and news.',
 };
 

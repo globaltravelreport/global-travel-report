@@ -9,11 +9,11 @@ import { useSearchParams as useNextSearchParams } from 'next/navigation';
  * This is an internal component used by SafeSearchParamsProvider
  */
 function SearchParamsContent({ children }: { children: ReactNode }) {
-  // Use Next.js useSearchParams hook - this must be called directly in a Client Component
-  // and cannot be called conditionally
-  // We don't need to use the return value, just need to call the hook to satisfy Next.js requirements
-  useNextSearchParams();
-
+  // IMPORTANT: do not call useSearchParams() here. This provider wraps the whole
+  // site in the root layout, and calling the hook made every statically rendered
+  // page (home, /stories, categories, about...) bail out to client-side rendering,
+  // which shipped an empty HTML shell with no headline, links, content or ads for
+  // crawlers. Components that really need search params call the hook themselves.
   return <>{children}</>;
 }
 

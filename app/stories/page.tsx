@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     canonical: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/stories`,
   },
   openGraph: {
-    title: 'Travel Stories - Global Travel Report',
+    title: 'Travel Stories',
     description: 'Discover inspiring travel stories, destination guides, and insider tips from around the world. Explore our collection of engaging travel content with stunning visuals and expert insights.',
     url: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/stories`,
     siteName: 'Global Travel Report',
