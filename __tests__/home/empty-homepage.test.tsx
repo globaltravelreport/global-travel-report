@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import Home from '../../app/page';
-import { getAllStories } from '../../src/utils/stories';
+import { getAllStories, getRecentStoriesForHomepage } from '../../src/utils/stories';
 import type { Story } from '../../types/Story';
 
 jest.mock('../../src/utils/stories', () => ({
   getAllStories: jest.fn(),
+  getRecentStoriesForHomepage: jest.fn(),
   getHomepageStories: (stories: Story[]) => ({ data: stories }),
 }));
 jest.mock('../../src/components/home/Hero', () => ({
@@ -16,6 +17,7 @@ jest.mock('../../src/components/home/StoriesSection', () => ({
 jest.mock('../../src/components/ads/AdSense', () => ({ AdSenseLeaderboard: () => null }));
 
 it('renders an honest empty state instead of sample news or an empty hero', async () => {
+  (getRecentStoriesForHomepage as jest.Mock).mockResolvedValue([]);
   (getAllStories as jest.Mock).mockResolvedValue([]);
   render(await Home());
   expect(screen.getByRole('heading', { name: 'Stories are currently unavailable' })).toBeInTheDocument();
@@ -26,7 +28,8 @@ it('renders an honest empty state instead of sample news or an empty hero', asyn
 });
 
 it('continues rendering real stories when available', async () => {
-  (getAllStories as jest.Mock).mockResolvedValue([{ id: 'real-story' }]);
+  (getRecentStoriesForHomepage as jest.Mock).mockResolvedValue([{ id: 'real-story' }]);
+  (getAllStories as jest.Mock).mockResolvedValue([]);
   render(await Home());
   expect(screen.getByText('News hero')).toBeInTheDocument();
   expect(screen.getByText('News stories')).toBeInTheDocument();

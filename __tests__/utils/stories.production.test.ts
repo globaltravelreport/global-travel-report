@@ -1,4 +1,4 @@
-import { getAllStories, getStoryBySlug } from '../../src/utils/stories';
+import { getAllStories, getRecentStoriesForHomepage, getStoryBySlug } from '../../src/utils/stories';
 import { StoryDatabase } from '../../src/services/storyDatabase';
 import { mockStories } from '../../src/mocks/stories';
 
@@ -14,7 +14,7 @@ beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   jest.spyOn(console, 'log').mockImplementation(() => {});
   (StoryDatabase.getInstance as jest.Mock).mockReturnValue({
-    getAllStories: readStories, getStoryBySlug: readSlug,
+    getAllStories: readStories, getRecentStories: readStories, getStoryBySlug: readSlug,
   });
   readStories.mockReset();
   readSlug.mockReset();
@@ -51,10 +51,22 @@ it('preserves and sorts real production content', async () => {
   expect(await getAllStories()).toEqual([newer, older]);
 });
 
+it('returns no sample homepage stories for an empty production database', async () => {
+  readStories.mockResolvedValue([]);
+  expect(await getRecentStoriesForHomepage()).toEqual([]);
+});
+
+it('returns no sample homepage stories when production reads fail', async () => {
+  readStories.mockRejectedValue(new Error('database unavailable'));
+  expect(await getRecentStoriesForHomepage()).toEqual([]);
+});
+
 it.each(['development', 'test'] as const)('retains sample fallback in %s', async (env) => {
   jest.replaceProperty(process.env, 'NODE_ENV', env);
   readStories.mockResolvedValue([]);
   expect(await getAllStories()).toHaveLength(mockStories.length);
+  expect(await getRecentStoriesForHomepage()).toHaveLength(mockStories.length);
   readStories.mockRejectedValue(new Error('local database unavailable'));
   expect(await getAllStories()).toHaveLength(mockStories.length);
+  expect(await getRecentStoriesForHomepage()).toHaveLength(mockStories.length);
 });

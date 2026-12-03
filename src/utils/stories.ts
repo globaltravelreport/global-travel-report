@@ -165,7 +165,7 @@ export async function getAllStories(): Promise<Story[]> {
 
 /**
  * Recent story cards for the homepage. Does not load article bodies.
- * Falls back to mock stories when the database is empty or unavailable.
+ * Sample content is only a development/test fallback, never live news.
  */
 export async function getRecentStoriesForHomepage(): Promise<Story[]> {
   try {
@@ -173,13 +173,13 @@ export async function getRecentStoriesForHomepage(): Promise<Story[]> {
     const stories = await db.getRecentStories(24, 8);
 
     if (!stories || stories.length === 0) {
-      return mockStories.sort(sortNewestFirst);
+      return process.env.NODE_ENV === 'production' ? [] : [...mockStories].sort(sortNewestFirst);
     }
 
     return stories.sort(sortNewestFirst);
   } catch (_error) {
     console.error(_error);
-    return mockStories.sort(sortNewestFirst);
+    return process.env.NODE_ENV === 'production' ? [] : [...mockStories].sort(sortNewestFirst);
   }
 }
 
