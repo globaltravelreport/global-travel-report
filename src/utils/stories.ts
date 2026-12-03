@@ -148,9 +148,9 @@ export async function getAllStories(): Promise<Story[]> {
     // Get all stories from the database
     const stories = await db.getAllStories();
 
-    // If no stories found in the database, fall back to mock stories
+    // Sample content is only a development/test fallback, never live news.
     if (!stories || stories.length === 0) {
-      return mockStories.sort(sortNewestFirst);
+      return process.env.NODE_ENV === 'production' ? [] : [...mockStories].sort(sortNewestFirst);
     }
 
     // Sort by date (newest first)
@@ -158,14 +158,14 @@ export async function getAllStories(): Promise<Story[]> {
   } catch (_error) {
     console.error(_error);
 
-    // Fall back to mock stories if database access fails
-    return mockStories.sort(sortNewestFirst);
+    // Keep database failures honest in production instead of displaying sample guides.
+    return process.env.NODE_ENV === 'production' ? [] : [...mockStories].sort(sortNewestFirst);
   }
 }
 
 /**
  * Recent story cards for the homepage. Does not load article bodies.
- * Falls back to mock stories when the database is empty or unavailable.
+ * Sample content is only a development/test fallback, never live news.
  */
 export async function getRecentStoriesForHomepage(): Promise<Story[]> {
   try {
@@ -173,13 +173,13 @@ export async function getRecentStoriesForHomepage(): Promise<Story[]> {
     const stories = await db.getRecentStories(24, 8);
 
     if (!stories || stories.length === 0) {
-      return mockStories.sort(sortNewestFirst);
+      return process.env.NODE_ENV === 'production' ? [] : [...mockStories].sort(sortNewestFirst);
     }
 
     return stories.sort(sortNewestFirst);
   } catch (_error) {
     console.error(_error);
-    return mockStories.sort(sortNewestFirst);
+    return process.env.NODE_ENV === 'production' ? [] : [...mockStories].sort(sortNewestFirst);
   }
 }
 
