@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description:
     'Trusted Global Travel Report partners for accommodation, transfers, eSIMs, insurance, VPN and travel finance — compared for Australian travellers.',
   openGraph: {
-    title: 'Travel Partners | Global Travel Report',
+    title: 'Travel Partners',
     description:
       'Trusted Global Travel Report partners for accommodation, transfers, eSIMs, insurance, VPN and travel finance — compared for Australian travellers.',
     locale: 'en_AU',

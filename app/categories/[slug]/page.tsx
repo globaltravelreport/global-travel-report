@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   const categoryImage = `https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=1200&h=600`;
 
   return {
-    title: `${categoryData.name} - Global Travel Report`,
+    title: categoryData.name,
     description: categoryData.description || `Explore travel stories about ${categoryData.name}. Find the latest news, tips, and insights.`,
     alternates: {
       canonical: categoryUrl,

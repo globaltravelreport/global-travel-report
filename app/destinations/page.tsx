@@ -61,7 +61,7 @@ function SimpleStoryCard({ story }: { story: any }) {
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Destinations - Global Travel Report',
+  title: 'Destinations',
   description: 'Explore travel destinations from around the world. Find travel guides, tips, and stories for your next adventure.',
   alternates: {
     canonical: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/destinations`,

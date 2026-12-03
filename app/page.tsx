@@ -11,7 +11,7 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'Global Travel Report',
+    absolute: 'Global Travel Report | Independent Travel News for Australians',
   },
   description: 'Independent travel news for Australian travellers, covering air travel, cruise, accommodation, destinations, deals, safety and travel technology.',
   alternates: {
