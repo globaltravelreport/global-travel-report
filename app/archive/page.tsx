@@ -1,11 +1,10 @@
 import { Metadata } from 'next';
 import ArchiveClient from './ArchiveClient.tsx';
 
-// Force dynamic rendering for archive content
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Story Archive - Global Travel Report',
+  title: 'Story Archive',
   description: 'Browse our complete collection of travel stories, destination guides, and insider tips. Discover inspiring content from the past year and beyond.',
   alternates: {
     canonical: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/archive`,

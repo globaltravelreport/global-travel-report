@@ -3,7 +3,7 @@ import { affiliatePartners } from '@/src/data/affiliatePartners';
 import EnhancedOffersPageClient from './enhanced/EnhancedOffersPageClient';
 
 export const metadata: Metadata = {
-  title: 'Travel Deals & Offers - Global Travel Report',
+  title: 'Travel Deals & Offers',
   description: 'Compare trusted travel partners for accommodation, transfers, eSIMs, insurance, privacy, finance and practical trip planning offers.',
   alternates: {
     canonical: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/offers`,

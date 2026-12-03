@@ -1,19 +1,17 @@
 import Hero from '../src/components/home/Hero';
 import StoriesSection from '../src/components/home/StoriesSection';
 import { AdSenseLeaderboard } from '../src/components/ads/AdSense';
-import { getAllStories, getHomepageStories } from '../src/utils/stories';
+import { getAllStories, getHomepageStories, getRecentStoriesForHomepage } from '../src/utils/stories';
 import type { Metadata } from 'next';
 import type { Story } from '../types/Story';
 
-// The homepage is a live newsroom index. It must read the same current Supabase
-// data as the individual story routes and sitemap instead of serving a stale
-// render after a new story has been published.
-export const dynamic = 'force-dynamic';
-export const fetchCache = 'force-no-store';
+// Short ISR cache keeps the homepage fresh while cutting repeat Supabase reads
+// (egress was exhausting the quota and taking publishing offline).
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'Global Travel Report',
+    absolute: 'Global Travel Report | Independent Travel News for Australians',
   },
   description: 'Independent travel news for Australian travellers, covering air travel, cruise, accommodation, destinations, deals, safety and travel technology.',
   alternates: {
@@ -75,7 +73,10 @@ function getHomepageStorySet(allStories: Story[]): Story[] {
 }
 
 export default async function Home() {
-  const stories = getHomepageStorySet(await getAllStories());
+  const recentStories = getHomepageStorySet(await getRecentStoriesForHomepage());
+  const stories = recentStories.length > 0
+    ? recentStories
+    : getHomepageStorySet(await getAllStories());
 
   return (
     <div className="min-h-screen">

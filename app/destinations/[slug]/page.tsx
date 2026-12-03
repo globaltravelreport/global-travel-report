@@ -4,6 +4,8 @@ import { getAllStories } from '@/src/utils/stories';
 import { Story } from '@/types/Story';
 import type { Metadata } from 'next';
 
+export const revalidate = 60;
+
 // Define the params type for Next.js 15
 type DestinationParams = {
   slug: string;
@@ -98,7 +100,7 @@ export async function generateMetadata({ params }: { params: Promise<Destination
   const { city, country } = parsed;
 
   return {
-    title: `${city}, ${country} Travel Stories - Global Travel Report`,
+    title: `${city}, ${country} Travel Stories`,
     description: `Explore travel stories, tips, and inspiration from ${city}, ${country}. Discover the best experiences and destinations in ${city}.`,
     openGraph: {
       title: `${city}, ${country} Travel Stories - Global Travel Report`,
