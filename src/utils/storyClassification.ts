@@ -232,3 +232,31 @@ export function getCountryCopyContext(country: string, title: string): CountryCo
   const literal = inTitle && title.toLowerCase().includes(country.toLowerCase());
   return { inTitle, where: inTitle && !literal ? ` in ${country}` : '' };
 }
+
+/**
+ * Places (cities, regions, islands) that belong to each country, taken from the same
+ * alias list used for country inference. Non-place aliases (the country name itself,
+ * demonyms, airlines, brands) are left out. Used to decide which
+ * /destinations/<place>-<country> pages exist.
+ */
+const NON_PLACE_ALIASES = new Set([
+  'australia', 'new zealand', 'japan', 'japanese', 'thailand', 'thai', 'indonesia', 'indonesian',
+  'fiji', 'fijian', 'united states', 'u.s.', 'usa', 'canada', 'canadian', 'united kingdom', 'uk',
+  'britain', 'british', 'france', 'french', 'italy', 'italian', 'spain', 'spanish', 'greece', 'greek',
+  'portugal', 'portuguese', 'germany', 'german', 'switzerland', 'swiss', 'netherlands', 'dutch',
+  'ireland', 'irish', 'croatia', 'croatian', 'turkey', 'turkiye', 'türkiye', 'turkish', 'singapore',
+  'singaporean', 'china', 'chinese', 'india', 'indian', 'vietnam', 'vietnamese', 'cambodia', 'cambodian',
+  'malaysia', 'malaysian', 'philippines', 'filipino', 'south korea', 'korean', 'taiwan', 'taiwanese',
+  'sri lanka', 'sri lankan', 'maldives', 'maldivian', 'united arab emirates', 'uae', 'emirati',
+  'saudi arabia', 'saudi', 'qatar', 'qatari', 'mexico', 'mexican', 'brazil', 'brazilian', 'south africa',
+  'south african', 'egypt', 'egyptian', 'morocco', 'moroccan', 'iceland', 'icelandic', 'norway',
+  'lufthansa', 'tgv'
+]);
+
+export function getCountryPlaces(): Record<string, string[]> {
+  const places: Record<string, string[]> = {};
+  for (const [country, aliases] of Object.entries(COUNTRY_ALIASES)) {
+    places[country] = aliases.filter((alias) => !NON_PLACE_ALIASES.has(alias));
+  }
+  return places;
+}
