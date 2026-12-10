@@ -111,7 +111,7 @@ export default function robots(): MetadataRoute.Robots {
         crawlDelay: 3,
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: [`${baseUrl}/sitemap.xml`, `${baseUrl}/server-sitemap.xml`],
     // Add host directive for better SEO
     host: baseUrl.replace(/^https?:\/\//, ''),
   };

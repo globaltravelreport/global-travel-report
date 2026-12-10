@@ -27,11 +27,26 @@ it('renders an honest empty state instead of sample news or an empty hero', asyn
   expect(screen.getByRole('link', { name: /Explore Categories/ })).toBeInTheDocument();
 });
 
+const today = new Date().toISOString();
+
 it('continues rendering real stories when available', async () => {
-  (getRecentStoriesForHomepage as jest.Mock).mockResolvedValue([{ id: 'real-story' }]);
+  (getRecentStoriesForHomepage as jest.Mock).mockResolvedValue([
+    { id: 'lead-story', slug: 'lead-story', publishedAt: today },
+    { id: 'second-story', slug: 'second-story', publishedAt: today },
+  ]);
   (getAllStories as jest.Mock).mockResolvedValue([]);
   render(await Home());
   expect(screen.getByText('News hero')).toBeInTheDocument();
   expect(screen.getByText('News stories')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Stories are currently unavailable' })).not.toBeInTheDocument();
+});
+
+it('shows a lone story only in the hero, not repeated in the latest stories list', async () => {
+  (getRecentStoriesForHomepage as jest.Mock).mockResolvedValue([
+    { id: 'only-story', slug: 'only-story', publishedAt: today },
+  ]);
+  (getAllStories as jest.Mock).mockResolvedValue([]);
+  render(await Home());
+  expect(screen.getByText('News hero')).toBeInTheDocument();
+  expect(screen.queryByText('News stories')).not.toBeInTheDocument();
 });

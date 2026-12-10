@@ -46,8 +46,8 @@ describe('/api/affiliates/verify', () => {
 
       expect(response.status).toBe(200);
       expect(data.success).toBe(true);
-      expect(data.results).toHaveProperty('https://example.com');
-      expect(data.results).toHaveProperty('https://test.com');
+      expect(data.results).toHaveProperty(['https://example.com']);
+      expect(data.results).toHaveProperty(['https://test.com']);
       expect(data.results['https://example.com'].isValid).toBe(true);
       expect(data.results['https://test.com'].isValid).toBe(true);
     });
@@ -191,7 +191,7 @@ describe('/api/affiliates/verify', () => {
 
       // Should verify all URLs
       mockUrls.forEach(url => {
-        expect(data.results).toHaveProperty(url);
+        expect(data.results).toHaveProperty([url]);
         expect(data.results[url].isValid).toBe(true);
       });
 
