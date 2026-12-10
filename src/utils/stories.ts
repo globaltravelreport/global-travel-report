@@ -630,9 +630,11 @@ export function getArchiveStats(stories: Story[]): {
 /**
  * Get a story by its slug
  * @param slug - The story slug
+ * @param options.strict - Throw when the database is unavailable instead of returning null,
+ *   so pages can tell "story does not exist" (404) from "database down" (never a 404).
  * @returns A promise resolving to a story or null if not found
  */
-export async function getStoryBySlug(slug: string): Promise<Story | null> {
+export async function getStoryBySlug(slug: string, options: { strict?: boolean } = {}): Promise<Story | null> {
   try {
     console.log(`[getStoryBySlug] Looking for story with slug: ${slug}`);
 
@@ -643,7 +645,9 @@ export async function getStoryBySlug(slug: string): Promise<Story | null> {
     const db = StoryDatabase.getInstance();
 
     // Try to get the story directly from the database
-    let story = await db.getStoryBySlug(normalizedSlug);
+    // Existing callers keep the exact old call; strict callers opt in to seeing outages.
+    const lookup = (value: string) => (options.strict ? db.getStoryBySlug(value, { strict: true }) : db.getStoryBySlug(value));
+    let story = await lookup(normalizedSlug);
 
     // If found in the database, return it
     if (story) {
@@ -652,7 +656,7 @@ export async function getStoryBySlug(slug: string): Promise<Story | null> {
     }
 
     // Try with the original slug
-    story = await db.getStoryBySlug(slug);
+    story = await lookup(slug);
     if (story) {
       console.log(`[getStoryBySlug] Found story in database with original slug: ${story.title}`);
       return story;
@@ -690,6 +694,10 @@ export async function getStoryBySlug(slug: string): Promise<Story | null> {
     return null;
   } catch (_error) {
     console.error(_error);
+
+    if (options.strict) {
+      throw _error;
+    }
 
     // Fall back to the old method if database access fails
     try {

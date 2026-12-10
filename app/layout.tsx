@@ -14,7 +14,6 @@ import { WebVitalsTracker } from '../src/components/analytics/WebVitalsTracker';
 import AITravelAssistantLoader from './AITravelAssistantLoader';
 import { ClientLayoutWrapper } from './ClientLayoutWrapper';
 import { Suspense } from 'react';
-import { SearchParamsProvider } from '../src/components/ui/SearchParamsProvider';
 import SWMount from './SWMount';
 import Script from 'next/script';
 
@@ -219,21 +218,31 @@ export default function RootLayout({
         <SWMount />
         <AccessibilityProvider>
           <ErrorBoundary>
-            <SearchParamsProvider fallback={null}>
-              <SkipToContent />
-              <div className="min-h-screen flex flex-col">
+            <SkipToContent />
+            <div className="min-h-screen flex flex-col">
+              {/*
+                The page itself is deliberately NOT inside a Suspense boundary. If it were,
+                the server would send "200 OK" before the page could say "this story/category
+                doesn't exist", and missing pages would be soft-404s. Only the site chrome
+                (header, footer, etc.) gets its own boundaries.
+              */}
+              <Suspense fallback={null}>
                 <Header />
+              </Suspense>
+              <Suspense fallback={null}>
                 <SponsorBanner />
-                <main id="main-content" className="flex-1">
-                  <Suspense fallback={null}>
-                    {children}
-                  </Suspense>
-                </main>
+              </Suspense>
+              <main id="main-content" className="flex-1">
+                {children}
+              </main>
+              <Suspense fallback={null}>
                 <AffiliatePartners />
+              </Suspense>
+              <Suspense fallback={null}>
                 <Footer />
-              </div>
-              <Toaster />
-            </SearchParamsProvider>
+              </Suspense>
+            </div>
+            <Toaster />
           </ErrorBoundary>
           {process.env.NEXT_PUBLIC_ENABLE_AI_ASSISTANT === 'true' ? <AITravelAssistantLoader /> : null}
           <Suspense fallback={null}>

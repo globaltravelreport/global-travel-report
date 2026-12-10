@@ -3,6 +3,7 @@ import { getAllStories } from '@/src/utils/stories';
 import { enhanceStoryForSEO } from '@/utils/seoEnhancer';
 import { CATEGORIES } from '@/src/config/categories';
 import { slugify } from '@/src/utils/url';
+import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
 export const revalidate = 60;
 
@@ -133,7 +134,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   });
 
   // Category routes - use the CATEGORIES constant for all defined categories
-  const categoryRoutes = CATEGORIES.map((category) => {
+  // (empty categories are left out because their pages return 404)
+  const categoryRoutes = filterCategoriesWithStories(CATEGORIES, await getCategoriesWithStories()).map((category) => {
     // Featured categories get higher priority
     const priority = category.featured ? 0.8 : 0.6;
 

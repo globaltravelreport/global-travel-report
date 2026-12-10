@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { getHomepageStories } from '../../utils/stories';
 import { Story } from '../../../types/Story';
+import { assignUniqueStoryImages } from '../../utils/storyImages';
 
 type StoriesSectionProps = {
   initialStories: Story[];
@@ -24,11 +25,11 @@ export default function StoriesSection({ initialStories }: StoriesSectionProps) 
   // Get homepage stories (non-archived, paginated)
   const homepageResult = getHomepageStories(stories);
   const recentStories = homepageResult?.data || [];
-  const displayStories = recentStories.length > 0
+  const displayStories = assignUniqueStoryImages(recentStories.length > 0
     ? recentStories
     : [...stories]
       .sort((a, b) => new Date(b.publishedAt || '').getTime() - new Date(a.publishedAt || '').getTime())
-      .slice(0, 6);
+      .slice(0, 6));
   const showingRecentStories = recentStories.length > 0;
 
   if (displayStories.length === 0) {
