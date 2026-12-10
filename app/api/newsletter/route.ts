@@ -164,7 +164,7 @@ export const POST = createApiHandler<NewsletterRequest>(
 
       if (error instanceof z.ZodError) {
         return createValidationErrorResponse('Invalid form data. Please check your inputs and try again.', {
-          errors: error.errors.map(e => ({
+          errors: error.issues.map(e => ({
             field: e.path.join('.'),
             message: e.message
           }))

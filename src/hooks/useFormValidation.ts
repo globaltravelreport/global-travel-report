@@ -22,7 +22,7 @@ export function useFormValidation<T>(schema: ZodSchema<T>, initial: T) {
       setErrors(e => ({ ...e, [field as string]: '' }));
     } catch (err) {
       if (err instanceof ZodError) {
-        setErrors(e => ({ ...e, [field as string]: err.errors[0]?.message || 'Invalid' }));
+        setErrors(e => ({ ...e, [field as string]: err.issues[0]?.message || 'Invalid' }));
       }
     }
   }
@@ -47,7 +47,7 @@ export function useFormValidation<T>(schema: ZodSchema<T>, initial: T) {
     } catch (err: any) {
       if (err instanceof ZodError) {
         const fieldErrors: Record<string, string> = {};
-        err.errors.forEach(e => { if (e.path[0]) fieldErrors[e.path[0] as string] = e.message; });
+        err.issues.forEach(e => { if (e.path[0]) fieldErrors[e.path[0] as string] = e.message; });
         setErrors(fieldErrors);
       } else if (err?.response?.status === 429) {
         setErrors({ _form: 'Too many requests. Please try again later.' });

@@ -25,7 +25,7 @@ export function validateWithZod<T>(
       throw createValidationError(
         errorMessage,
         {
-          errors: _error.errors,
+          errors: _error.issues,
           formattedErrors: formatZodErrors(_error),
         }
       );
@@ -87,7 +87,7 @@ export function validateWithResult<T>(
 export function formatZodErrors(error: z.ZodError): Record<string, string[]> {
   const errors: Record<string, string[]> = {};
 
-  for (const issue of error.errors) {
+  for (const issue of error.issues) {
     const path = issue.path.join('.');
     const field = path || 'general';
 
@@ -108,7 +108,7 @@ export function formatZodErrors(error: z.ZodError): Record<string, string[]> {
  * @returns An array of error messages
  */
 export function getZodErrorMessages(error: z.ZodError): string[] {
-  return error.errors.map(issue => issue.message);
+  return error.issues.map(issue => issue.message);
 }
 
 /**
