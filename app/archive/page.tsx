@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import ArchiveClient from './ArchiveClient.tsx';
+import { getAllStories } from '@/src/utils/stories';
 
 export const revalidate = 60;
 
@@ -48,6 +49,8 @@ export const metadata: Metadata = {
   keywords: ['travel stories archive', 'travel guides archive', 'destination guides archive', 'travel tips archive', 'travel blog archive'],
 };
 
-export default function ArchivePage() {
-  return <ArchiveClient />;
+export default async function ArchivePage() {
+  // Load on the server so the archive (and its H1) is in the HTML for crawlers.
+  const stories = await getAllStories();
+  return <ArchiveClient initialStories={stories} />;
 }

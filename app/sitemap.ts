@@ -2,7 +2,7 @@ import { MetadataRoute } from 'next';
 import { getAllStories } from '@/src/utils/stories';
 import { enhanceStoryForSEO } from '@/utils/seoEnhancer';
 import { CATEGORIES } from '@/src/config/categories';
-import { slugify } from '@/src/utils/url';
+import { getCountrySlugsWithStories } from '@/src/utils/countryRoutes';
 import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
 export const revalidate = 60;
@@ -24,10 +24,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .filter(Boolean)
   ));
 
-  const countries = Array.from(new Set(stories
-    .map(story => story.country)
-    .filter(Boolean)
-  ));
 
 
   // Static routes
@@ -148,8 +144,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   });
 
   // Country routes - dynamically generated from actual stories
-  const countryRoutes = countries.map((country) => ({
-    url: `${baseUrl}/countries/${slugify(country)}`,
+  const countryRoutes = getCountrySlugsWithStories(stories).map((country) => ({
+    url: `${baseUrl}/countries/${country}`,
     lastModified: currentDate,
     changeFrequency: "weekly" as const,
     priority: 0.6,

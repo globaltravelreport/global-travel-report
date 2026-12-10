@@ -6,6 +6,7 @@ import { getAllStories, getStoriesByCategory } from '@/src/utils/stories';
 import { Story } from '@/types/Story';
 import Image from 'next/image';
 import InterlineSponsorPlacement from '@/src/components/sponsorship/InterlineSponsorPlacement';
+import { CategoryStructuredData } from '@/src/components/seo/CategoryStructuredData';
 import { categoryHasStories, filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 import { getUniqueStoryImageMap } from '@/src/utils/storyImages';
 
@@ -168,6 +169,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
   return (
     <div className="bg-gradient-to-b from-gray-50 to-white">
+      <CategoryStructuredData category={categoryData} subcategories={subcategories} storyCount={categoryStories.length} />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="flex items-center text-sm text-gray-600 mb-8">

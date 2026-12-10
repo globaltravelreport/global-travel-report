@@ -17,7 +17,7 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
       <div className="min-h-screen bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
           <div className="text-center">
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">No Stories Available</h2>
+            <h1 className="text-3xl font-bold text-gray-900 mb-4">No Stories Available</h1>
             <p className="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">
               We're currently working on adding new travel stories to our collection.
               Please check back soon for inspiring content from around the world.
@@ -70,9 +70,9 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
         <section className="bg-gradient-to-b from-gray-50 to-white py-16">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+              <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
                 Featured Stories
-              </h2>
+              </h1>
               <p className="text-lg text-gray-600 max-w-2xl mx-auto">
                 Discover our handpicked selection of the most inspiring travel stories and guides
               </p>
@@ -139,9 +139,15 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
       {/* All Stories Grid */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-            Latest Stories
-          </h2>
+          {heroStories.length > 0 ? (
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+              Latest Stories
+            </h2>
+          ) : (
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
+              Latest Stories
+            </h1>
+          )}
           <p className="text-lg text-gray-600 max-w-2xl mx-auto">
             Explore our complete collection of travel stories, guides, and insights
           </p>

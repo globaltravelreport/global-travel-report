@@ -70,10 +70,12 @@ function SearchResults() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center py-16">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C9A14A]"></div>
-        <span className="ml-3 text-gray-600">Searching stories...</span>
-      </div>
+      <>
+        <div className="flex justify-center items-center py-16">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C9A14A]"></div>
+          <span className="ml-3 text-gray-600">Searching stories...</span>
+        </div>
+        </>
     );
   }
 
@@ -152,6 +154,7 @@ export default function SearchPageClient() {
       <div className="flex justify-center items-center py-16">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C9A14A]"></div>
         <span className="ml-3 text-gray-600">Loading search...</span>
+        <h1 className="sr-only">Search Stories</h1>
       </div>
     }>
       <SearchResults />

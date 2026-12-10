@@ -42,7 +42,6 @@ export default function robots(): MetadataRoute.Robots {
           "/public/images/",
         ],
         disallow: [
-          "/_next/",
           "/api/",
         ],
       },
@@ -104,7 +103,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/admin/",
           "/api/",
-          "/_next/",
           "/private/",
           "/search?*",
           "/api/feed/", // Disallow direct access to feed API

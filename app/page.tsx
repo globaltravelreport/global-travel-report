@@ -1,4 +1,5 @@
 import Hero from '../src/components/home/Hero';
+import { getFeaturedStory } from '../src/utils/featuredStory';
 import StoriesSection from '../src/components/home/StoriesSection';
 import { AdSenseLeaderboard } from '../src/components/ads/AdSense';
 import { getAllStories, getHomepageStories, getRecentStoriesForHomepage } from '../src/utils/stories';
@@ -82,6 +83,13 @@ export default async function Home() {
       : getHomepageStorySet(await getAllStories())
   );
 
+  // The lead story is shown once, in the hero. Keep it out of the "Latest Travel Stories"
+  // grid below so it is not repeated, and let the next stories fill the grid.
+  const leadStory = getFeaturedStory(stories);
+  const gridStories = leadStory
+    ? stories.filter((story) => story.id !== leadStory.id && story.slug !== leadStory.slug)
+    : stories;
+
   return (
     <div className="min-h-screen">
       {/* Hero Section with Featured Story */}
@@ -105,7 +113,7 @@ export default async function Home() {
       </div>
 
       {/* Stories Section */}
-      {stories.length > 0 ? <StoriesSection initialStories={stories} /> : null}
+      {gridStories.length > 0 ? <StoriesSection initialStories={gridStories} /> : null}
 
       {/* Quick Links Section */}
       <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 sm:pb-24 lg:px-8">
