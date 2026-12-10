@@ -35,8 +35,17 @@ export const revalidate = 3600; // Revalidate every hour
 
 export async function generateMetadata({ params }: { params: Promise<StoryParams> }): Promise<Metadata> {
   const { slug } = await params;
-  // Try to get the story by slug
-  const story = await getStoryBySlug(slug);
+  // Try to get the story by slug. If the database is down we can't say the story is missing,
+  // so fall back to generic metadata instead of "Story Not Found".
+  let story: Awaited<ReturnType<typeof getStoryBySlug>>;
+  try {
+    story = await getStoryBySlug(slug, { strict: true });
+  } catch {
+    return {
+      title: 'Global Travel Report',
+      description: 'Independent travel news for Australians.',
+    };
+  }
 
   if (!story) {
     return {
@@ -137,8 +146,10 @@ export async function generateMetadata({ params }: { params: Promise<StoryParams
 export default async function StoryPage({ params }: { params: Promise<StoryParams> }) {
   try {
     const { slug } = await params;
-    // Try to get the story by slug
-    const story = await getStoryBySlug(slug);
+    // Try to get the story by slug. strict: a database outage throws here (error page,
+    // and the last good cached copy keeps being served) rather than becoming a 404.
+    // Only a confirmed "no such story" reaches notFound().
+    const story = await getStoryBySlug(slug, { strict: true });
 
     if (!story) {
       notFound();

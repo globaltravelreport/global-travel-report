@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Story } from '@/types/Story';
 import { NewsletterSignup } from '@/src/components/ui/NewsletterSignup';
+import { getUniqueStoryImageMap } from '@/src/utils/storyImages';
 
 export default function StoriesIndexClient({ initialStories }: { initialStories: Story[] }) {
   const [stories] = useState<Story[]>(initialStories);
@@ -59,6 +60,9 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
   const startIndex = (currentPage - 1) * storiesPerPage;
   const paginatedStories = displayStories.slice(startIndex, startIndex + storiesPerPage);
 
+  // Each story visible on this page gets its own photo.
+  const storyImages = getUniqueStoryImageMap([...heroStories, ...paginatedStories]);
+
   return (
     <div className="min-h-screen bg-white">
       {/* Hero Stories Section */}
@@ -80,7 +84,7 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
                   <Link href={`/stories/${story.slug}`} className="block">
                     <div className="relative h-80 md:h-96 overflow-hidden rounded-2xl shadow-lg group-hover:shadow-2xl transition-all duration-500">
                       <Image
-                        src={story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=1200&h=600'}
+                        src={storyImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=1200&h=600'}
                         alt={story.title}
                         fill
                         className="object-cover transition-transform duration-700 group-hover:scale-105"
@@ -150,7 +154,7 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
                 {/* Story Image */}
                 <div className="relative h-48 overflow-hidden">
                   <Image
-                    src={story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=800&h=600'}
+                    src={storyImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=800&h=600'}
                     alt={story.title}
                     fill
                     className="object-cover transition-transform duration-300 group-hover:scale-105"

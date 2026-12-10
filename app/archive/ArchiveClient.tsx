@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { getAllStories, getStoriesByMonth } from '../../src/utils/stories.ts';
 import { Story } from '../../types/Story.ts';
+import { getUniqueStoryImageMap } from '../../src/utils/storyImages.ts';
 
 type DateRange = '7' | '30' | '180' | '365' | 'all';
 
@@ -108,6 +109,8 @@ export default function ArchiveClient() {
   const totalPages = Math.ceil(filteredStories.length / storiesPerPage);
   const startIndex = (currentPage - 1) * storiesPerPage;
   const paginatedStories = filteredStories.slice(startIndex, startIndex + storiesPerPage);
+  // Each story visible together gets its own photo.
+  const gridImages = getUniqueStoryImageMap(paginatedStories);
 
   if (loading) {
     return (
@@ -281,6 +284,7 @@ export default function ArchiveClient() {
                 month: 'long'
               });
               const stories = monthStories as Story[];
+              const monthImages = getUniqueStoryImageMap(stories);
 
               return (
                 <div key={monthKey} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
@@ -296,7 +300,7 @@ export default function ArchiveClient() {
                           <Link href={`/stories/${story.slug}`}>
                             <div className="relative h-32 overflow-hidden">
                               <Image
-                                src={story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=400&h=300'}
+                                src={monthImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=400&h=300'}
                                 alt={story.title}
                                 fill
                                 className="object-cover"
@@ -360,7 +364,7 @@ export default function ArchiveClient() {
                     {/* Story Image */}
                     <div className="relative h-48 overflow-hidden">
                       <Image
-                        src={story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=800&h=600'}
+                        src={gridImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=800&h=600'}
                         alt={story.title}
                         fill
                         className="object-cover transition-transform duration-300 group-hover:scale-105"

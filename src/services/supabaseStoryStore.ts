@@ -315,6 +315,24 @@ export class SupabaseStoryStore {
     return (rows || []).map((row) => this.toStory(row));
   }
 
+  /**
+   * Category of every published story, nothing else (no titles, bodies or images),
+   * so navigation can hide categories with no stories without loading full stories.
+   * Cached like the other public reads.
+   */
+  public static async getPublishedCategories(limit = 2000): Promise<string[]> {
+    const rows = await this.request<Array<{ category: string | null }>>('stories', {
+      query: {
+        select: 'category',
+        status: 'eq.published',
+        limit: String(limit)
+      },
+      cache: 'public'
+    });
+
+    return (rows || []).map((row) => row.category || '');
+  }
+
   public static async getStoryById(id: string): Promise<Story | null> {
     const rows = await this.request<SupabaseStoryRow[]>('stories', {
       query: {

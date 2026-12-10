@@ -183,9 +183,11 @@ export class StoryDatabase {
   /**
    * Get a story by slug
    * @param slug - The slug of the story to get
+   * @param options.strict - Rethrow a database failure (when no cached copy exists) instead of returning null,
+   *   so callers can tell "not found" from "database unavailable"
    * @returns The story with the specified slug, or null if not found
    */
-  public async getStoryBySlug(slug: string): Promise<Story | null> {
+  public async getStoryBySlug(slug: string, options: { strict?: boolean } = {}): Promise<Story | null> {
     await this.initialize();
     const normalizedSlug = slug.trim().toLowerCase();
 
@@ -202,6 +204,10 @@ export class StoryDatabase {
       } catch (error) {
         console.error('Supabase story slug lookup failed; serving cached in-memory stories only', error);
         const fallbackStory = this.stories.find((story) => story.slug.toLowerCase() === normalizedSlug);
+        if (options.strict && !fallbackStory) {
+          // Caller needs to tell "story does not exist" apart from "database is down".
+          throw error;
+        }
         return isHiddenStory(fallbackStory) || !fallbackStory ? null : publicStory(fallbackStory);
       }
     }

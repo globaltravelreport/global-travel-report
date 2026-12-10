@@ -4,6 +4,7 @@ import { AdSenseLeaderboard } from '../src/components/ads/AdSense';
 import { getAllStories, getHomepageStories, getRecentStoriesForHomepage } from '../src/utils/stories';
 import type { Metadata } from 'next';
 import type { Story } from '../types/Story';
+import { assignUniqueStoryImages } from '../src/utils/storyImages';
 
 // Short ISR cache keeps the homepage fresh while cutting repeat Supabase reads
 // (egress was exhausting the quota and taking publishing offline).
@@ -74,9 +75,12 @@ function getHomepageStorySet(allStories: Story[]): Story[] {
 
 export default async function Home() {
   const recentStories = getHomepageStorySet(await getRecentStoriesForHomepage());
-  const stories = recentStories.length > 0
-    ? recentStories
-    : getHomepageStorySet(await getAllStories());
+  // Each story on the page gets its own photo (see storyImages.ts).
+  const stories = assignUniqueStoryImages(
+    recentStories.length > 0
+      ? recentStories
+      : getHomepageStorySet(await getAllStories())
+  );
 
   return (
     <div className="min-h-screen">

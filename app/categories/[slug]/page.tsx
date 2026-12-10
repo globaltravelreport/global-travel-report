@@ -6,6 +6,8 @@ import { getAllStories, getStoriesByCategory } from '@/src/utils/stories';
 import { Story } from '@/types/Story';
 import Image from 'next/image';
 import InterlineSponsorPlacement from '@/src/components/sponsorship/InterlineSponsorPlacement';
+import { categoryHasStories, filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
+import { getUniqueStoryImageMap } from '@/src/utils/storyImages';
 
 export const revalidate = 60;
 
@@ -104,6 +106,13 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     notFound();
   }
 
+  // A category with no published stories is a 404. If the database can't be read
+  // we can't tell, so we never 404 in that case (an outage must not hide real categories).
+  const availability = await getCategoriesWithStories();
+  if (!categoryHasStories(availability, categoryData.slug)) {
+    notFound();
+  }
+
   // Get parent category if this is a subcategory
   const parentCategory = categoryData.parent
     ? getCategoryBySlug(categoryData.parent)
@@ -111,12 +120,15 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
   // Get subcategories if this is a parent category
   const categorySlug = normalizeCategorySlug(slug);
-  const subcategories = CATEGORIES.filter(cat => cat.parent === categorySlug);
+  const subcategories = filterCategoriesWithStories(CATEGORIES.filter(cat => cat.parent === categorySlug), availability);
 
   // Get related categories (siblings if this is a subcategory, or other main categories if this is a parent)
-  const relatedCategories = categoryData.parent
-    ? CATEGORIES.filter(cat => cat.parent === categoryData.parent && cat.slug !== categoryData.slug).slice(0, 4)
-    : CATEGORIES.filter(cat => !cat.parent && cat.slug !== categoryData.slug).slice(0, 4);
+  const relatedCategories = filterCategoriesWithStories(
+    categoryData.parent
+      ? CATEGORIES.filter(cat => cat.parent === categoryData.parent && cat.slug !== categoryData.slug)
+      : CATEGORIES.filter(cat => !cat.parent && cat.slug !== categoryData.slug),
+    availability
+  ).slice(0, 4);
 
   // Fetch stories for this category
   const categoryStories = await getCategoryStories(categoryData.slug);
@@ -134,6 +146,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     const storyDate = new Date(story.publishedAt || '');
     return storyDate < thirtyDaysAgo;
   });
+
+  // Each story shown on this page gets its own photo.
+  const shownRecentStories = recentStories.slice(0, 6);
+  const shownArchivedStories = archivedStories.slice(0, 8);
+  const storyImages = getUniqueStoryImageMap([...shownRecentStories, ...shownArchivedStories]);
 
   // Get unique countries and tags for filtering
   const countries = Array.from(new Set(categoryStories.map(s => s.country).filter(Boolean))).sort();
@@ -317,12 +334,12 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-8">
-              {recentStories.slice(0, 6).map((story) => (
+              {shownRecentStories.map((story) => (
                 <article key={story.id} className="group card hover:shadow-xl overflow-hidden">
                   <Link href={`/stories/${story.slug}`}>
                     <div className="relative h-48 overflow-hidden">
                       <Image
-                        src={story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=800&h=600'}
+                        src={storyImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=800&h=600'}
                         alt={story.title}
                         fill
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
@@ -407,12 +424,12 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-              {archivedStories.slice(0, 8).map((story) => (
+              {shownArchivedStories.map((story) => (
                 <article key={story.id} className="group card hover:shadow-lg overflow-hidden border border-gray-200">
                   <Link href={`/stories/${story.slug}`}>
                     <div className="relative h-32 overflow-hidden">
                       <Image
-                        src={story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=400&h=300'}
+                        src={storyImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=400&h=300'}
                         alt={story.title}
                         fill
                         className="object-cover transition-transform duration-300 group-hover:scale-105"

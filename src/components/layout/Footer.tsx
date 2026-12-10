@@ -2,8 +2,19 @@ import Link from 'next/link'
 import { FaFacebook, FaXTwitter, FaMedium, FaLinkedin, FaYoutube, FaTiktok, FaTumblr } from "react-icons/fa6";
 import { AffiliateDisclosure } from '@/src/components/legal/AffiliateDisclosure';
 import { NewsletterSignup } from '@/src/components/ui/NewsletterSignup';
+import { getCategoryBySlug, type Category } from '@/src/config/categories';
+import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
-export default function Footer() {
+const FOOTER_CATEGORY_SLUGS = ['accommodation', 'air-travel', 'cruise', 'destinations', 'travel-news'];
+
+export default async function Footer() {
+  // Only link categories that have published stories (all of them if the database can't be read).
+  const availability = await getCategoriesWithStories();
+  const footerCategories = filterCategoriesWithStories(
+    FOOTER_CATEGORY_SLUGS.map((slug) => getCategoryBySlug(slug)).filter((category): category is Category => Boolean(category)),
+    availability
+  );
+
   return (
     <footer className="bg-gradient-to-b from-[#19273A] to-[#0F1824] text-white border-t-4 border-[#C9A14A]">
       {/* Newsletter Section */}
@@ -115,46 +126,16 @@ export default function Footer() {
                   All Categories
                 </Link>
               </li>
-              <li>
-                <Link href="/categories/accommodation" className="text-gray-300 hover:text-[#C9A14A] transition-colors flex items-center">
-                  <svg className="w-3 h-3 mr-2 text-[#C9A14A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                  Accommodation
-                </Link>
-              </li>
-              <li>
-                <Link href="/categories/air-travel" className="text-gray-300 hover:text-[#C9A14A] transition-colors flex items-center">
-                  <svg className="w-3 h-3 mr-2 text-[#C9A14A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                  Air Travel
-                </Link>
-              </li>
-              <li>
-                <Link href="/categories/cruise" className="text-gray-300 hover:text-[#C9A14A] transition-colors flex items-center">
-                  <svg className="w-3 h-3 mr-2 text-[#C9A14A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                  Cruise
-                </Link>
-              </li>
-              <li>
-                <Link href="/categories/destinations" className="text-gray-300 hover:text-[#C9A14A] transition-colors flex items-center">
-                  <svg className="w-3 h-3 mr-2 text-[#C9A14A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                  Destinations
-                </Link>
-              </li>
-              <li>
-                <Link href="/categories/travel-news" className="text-gray-300 hover:text-[#C9A14A] transition-colors flex items-center">
-                  <svg className="w-3 h-3 mr-2 text-[#C9A14A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                  Travel News
-                </Link>
-              </li>
+              {footerCategories.map((category) => (
+                <li key={category.slug}>
+                  <Link href={`/categories/${category.slug}`} className="text-gray-300 hover:text-[#C9A14A] transition-colors flex items-center">
+                    <svg className="w-3 h-3 mr-2 text-[#C9A14A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                    {category.name}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 

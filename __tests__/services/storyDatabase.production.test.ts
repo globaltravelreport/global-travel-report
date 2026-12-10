@@ -48,3 +48,12 @@ it('keeps local sample data for development without Supabase', async () => {
   const { db } = await database(false);
   expect((await db.getAllStories()).length).toBeGreaterThan(0);
 });
+
+it('strict slug lookup rethrows a Supabase outage but still returns null for a missing story', async () => {
+  const { db, store } = await database(true);
+  (store.getStoryBySlug as jest.Mock).mockRejectedValue(new Error('quota exceeded'));
+  await expect(db.getStoryBySlug('real-story', { strict: true })).rejects.toThrow('quota exceeded');
+  expect(await db.getStoryBySlug('real-story')).toBeNull();
+  (store.getStoryBySlug as jest.Mock).mockResolvedValue(null);
+  expect(await db.getStoryBySlug('missing', { strict: true })).toBeNull();
+});
