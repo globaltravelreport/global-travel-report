@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Why Trust Global Travel Report',
+  title: { absolute: 'Why Trust Global Travel Report' },
   description: 'Global Travel Report explains its editorial standards, source transparency, sponsorship disclosure and correction principles.',
   alternates: {
     canonical: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/why-trust-us`,

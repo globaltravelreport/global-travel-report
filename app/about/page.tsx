@@ -2,13 +2,13 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'About Global Travel Report',
+  title: { absolute: 'About Global Travel Report' },
   description: 'Learn how Global Travel Report covers travel news for Australian readers, including editorial standards, source transparency and sponsorship disclosure.',
   alternates: {
     canonical: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/about`,
   },
   openGraph: {
-    title: 'About Global Travel Report',
+    title: { absolute: 'About Global Travel Report' },
     description: 'Independent travel news, source-aware story curation and practical context for Australian travellers.',
     url: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com'}/about`,
     siteName: 'Global Travel Report',

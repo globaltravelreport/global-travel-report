@@ -1,8 +1,11 @@
 import { getServerSideSitemap } from 'next-sitemap';
 import type { ISitemapField, IImageEntry } from 'next-sitemap';
 import { getAllStories } from '@/src/utils/stories';
-import { CATEGORIES } from '@/src/config/categories';
-import { getAllCountries } from '@/utils/countries';
+import { CATEGORIES, normalizeCategorySlug } from '@/src/config/categories';
+import { getCountrySlugsWithStories } from '@/src/utils/countryRoutes';
+import { slugify } from '@/src/utils/url';
+import type { Story } from '@/types/Story';
+import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
 export const revalidate = 60;
 
@@ -18,35 +21,21 @@ export async function GET() {
   const stories = await getAllStories();
 
   // Get all categories
-  const categories = CATEGORIES;
+  const categories = filterCategoriesWithStories(CATEGORIES, await getCategoriesWithStories());
 
-  // Get all countries
-  const countries = getAllCountries();
+  // Only countries that have published stories have a country page (others 404).
+  const countrySlugs = getCountrySlugsWithStories(stories);
 
   // Story pages
   const storyFields: ISitemapField[] = stories.map(story => {
-    // Safely handle the lastmod date
-    let lastmod: string;
-    try {
-      // Try to use the updatedAt or publishedAt date
-      const dateStr = story.updatedAt || story.publishedAt;
-
-      // Special handling for 2025 dates - use current date for sitemap
-      if (typeof dateStr === 'string' && dateStr.includes('2025')) {
-        lastmod = new Date().toISOString();
-      } else {
-        // For other dates, try to parse them normally
-        const date = new Date(dateStr);
-        if (isNaN(date.getTime())) {
-          // If invalid, use current date
-          lastmod = new Date().toISOString();
-        } else {
-          lastmod = date.toISOString();
-        }
+    // lastmod is the story's own last-modified (or publish) date, never "now".
+    let lastmod: string | undefined;
+    for (const value of [story.updatedAt, story.publishedAt]) {
+      const date = value ? new Date(value) : null;
+      if (date && !isNaN(date.getTime())) {
+        lastmod = date.toISOString();
+        break;
       }
-    } catch (_error) {
-      // If any error occurs, use current date
-      lastmod = new Date().toISOString();
     }
 
     return {
@@ -71,18 +60,36 @@ export async function GET() {
     };
   });
 
+  // Latest story date per category/country, used as an accurate lastmod.
+  const latestByCategory = new Map<string, number>();
+  const latestByCountry = new Map<string, number>();
+  const remember = (map: Map<string, number>, key: string, story: Story) => {
+    for (const value of [story.updatedAt, story.publishedAt]) {
+      const time = value ? new Date(value).getTime() : NaN;
+      if (!Number.isNaN(time)) {
+        map.set(key, Math.max(map.get(key) ?? 0, time));
+        return;
+      }
+    }
+  };
+  for (const story of stories) {
+    if (story.category) remember(latestByCategory, normalizeCategorySlug(story.category), story);
+    if (story.country) remember(latestByCountry, slugify(story.country), story);
+  }
+  const isoOrUndefined = (time: number | undefined) => (time ? new Date(time).toISOString() : undefined);
+
   // Category pages
   const categoryFields: ISitemapField[] = categories.map(category => ({
     loc: `${baseUrl}/categories/${category.slug}`,
-    lastmod: new Date().toISOString(),
+    lastmod: isoOrUndefined(latestByCategory.get(category.slug)),
     changefreq: 'weekly',
     priority: category.featured ? 0.8 : 0.7,
   }));
 
   // Country pages
-  const countryFields: ISitemapField[] = countries.map(country => ({
-    loc: `${baseUrl}/countries/${country.toLowerCase().replace(/\s+/g, '-')}`,
-    lastmod: new Date().toISOString(),
+  const countryFields: ISitemapField[] = countrySlugs.map(country => ({
+    loc: `${baseUrl}/countries/${country}`,
+    lastmod: isoOrUndefined(latestByCountry.get(country)),
     changefreq: 'weekly',
     priority: 0.7,
   }));

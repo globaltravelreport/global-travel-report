@@ -9,10 +9,10 @@ import { getUniqueStoryImageMap } from '../../src/utils/storyImages.ts';
 
 type DateRange = '7' | '30' | '180' | '365' | 'all';
 
-export default function ArchiveClient() {
-  const [stories, setStories] = useState<Story[]>([]);
-  const [filteredStories, setFilteredStories] = useState<Story[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function ArchiveClient({ initialStories }: { initialStories?: Story[] }) {
+  const [stories, setStories] = useState<Story[]>(initialStories ?? []);
+  const [filteredStories, setFilteredStories] = useState<Story[]>(initialStories ?? []);
+  const [loading, setLoading] = useState(initialStories === undefined);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedCountry, setSelectedCountry] = useState<string>('all');
@@ -23,6 +23,11 @@ export default function ArchiveClient() {
   const storiesPerPage = 12;
 
   useEffect(() => {
+    if (initialStories !== undefined) {
+      // Stories were loaded on the server, so the page is already rendered.
+      return;
+    }
+
     const loadStories = async () => {
       try {
         setLoading(true);
@@ -47,7 +52,7 @@ export default function ArchiveClient() {
     };
 
     loadStories();
-  }, []);
+  }, [initialStories]);
 
   useEffect(() => {
     let filtered = stories;
@@ -112,7 +117,7 @@ export default function ArchiveClient() {
   // Each story visible together gets its own photo.
   const gridImages = getUniqueStoryImageMap(paginatedStories);
 
-  if (loading) {
+  if (loading && initialStories === undefined) {
     return (
       <div className="flex justify-center items-center py-16">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#C9A14A]"></div>
