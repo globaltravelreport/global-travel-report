@@ -35,8 +35,16 @@ export const STORY_LIST_SELECT = [
 /** Single-story pages may also load the article body. */
 export const STORY_DETAIL_SELECT = `${STORY_LIST_SELECT},content`;
 
-/** Safety cap for public list/sitemap/RSS queries. */
-export const STORY_LIST_LIMIT = 500;
+/**
+ * Safety ceiling for public list/sitemap/RSS queries. List reads page through the
+ * table (STORY_LIST_PAGE_SIZE rows at a time) until this many rows or the end.
+ * It used to be a hard 500-row cap, which silently hid every story beyond the
+ * newest 500 from the story lists, category pages, search and the sitemap.
+ */
+export const STORY_LIST_LIMIT = 5000;
+
+/** Rows per request. Supabase/PostgREST returns at most 1000 rows per request by default. */
+export const STORY_LIST_PAGE_SIZE = 1000;
 
 export type StoryReadCache = 'public' | 'none';
 
@@ -299,20 +307,37 @@ export class SupabaseStoryStore {
   public static async getPublishedStories(options: GetPublishedStoriesOptions = {}): Promise<Story[]> {
     const includeContent = Boolean(options.includeContent);
     const cache: StoryReadCache = options.cache ?? (includeContent ? 'none' : 'public');
-    const limit = options.limit ?? STORY_LIST_LIMIT;
-    const query: Record<string, string> = {
-      select: includeContent ? STORY_DETAIL_SELECT : STORY_LIST_SELECT,
-      status: 'eq.published',
-      order: 'published_at.desc.nullslast',
-      limit: String(limit)
-    };
+    const select = includeContent ? STORY_DETAIL_SELECT : STORY_LIST_SELECT;
+    const ceiling = options.limit ?? STORY_LIST_LIMIT;
+    const rows: SupabaseStoryRow[] = [];
 
-    if (options.publishedAfter) {
-      query.published_at = `gte.${options.publishedAfter}`;
+    // Page through the table so lists are not truncated at one request's row limit.
+    while (rows.length < ceiling) {
+      const pageSize = Math.min(STORY_LIST_PAGE_SIZE, ceiling - rows.length);
+      const query: Record<string, string> = {
+        select,
+        status: 'eq.published',
+        order: 'published_at.desc.nullslast,id.asc',
+        limit: String(pageSize)
+      };
+
+      if (rows.length > 0) {
+        query.offset = String(rows.length);
+      }
+
+      if (options.publishedAfter) {
+        query.published_at = `gte.${options.publishedAfter}`;
+      }
+
+      const page = (await this.request<SupabaseStoryRow[]>('stories', { query, cache })) || [];
+      rows.push(...page);
+
+      if (page.length < pageSize) {
+        break;
+      }
     }
 
-    const rows = await this.request<SupabaseStoryRow[]>('stories', { query, cache });
-    return (rows || []).map((row) => this.toStory(row));
+    return rows.map((row) => this.toStory(row));
   }
 
   /**
@@ -320,17 +345,35 @@ export class SupabaseStoryStore {
    * so navigation can hide categories with no stories without loading full stories.
    * Cached like the other public reads.
    */
-  public static async getPublishedCategories(limit = 2000): Promise<string[]> {
-    const rows = await this.request<Array<{ category: string | null }>>('stories', {
-      query: {
+  public static async getPublishedCategories(limit = STORY_LIST_LIMIT): Promise<string[]> {
+    const categories: string[] = [];
+
+    while (categories.length < limit) {
+      const pageSize = Math.min(STORY_LIST_PAGE_SIZE, limit - categories.length);
+      const query: Record<string, string> = {
         select: 'category',
         status: 'eq.published',
-        limit: String(limit)
-      },
-      cache: 'public'
-    });
+        order: 'id.asc',
+        limit: String(pageSize)
+      };
 
-    return (rows || []).map((row) => row.category || '');
+      if (categories.length > 0) {
+        query.offset = String(categories.length);
+      }
+
+      const rows = await this.request<Array<{ category: string | null }>>('stories', {
+        query,
+        cache: 'public'
+      });
+      const page = rows || [];
+      categories.push(...page.map((row) => row.category || ''));
+
+      if (page.length < pageSize) {
+        break;
+      }
+    }
+
+    return categories;
   }
 
   public static async getStoryById(id: string): Promise<Story | null> {
