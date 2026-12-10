@@ -31,9 +31,11 @@ export async function generateMetadata({ params }: { params: Promise<Destination
     };
   }
 
-  const { city, country } = destination;
+  const { city, country, cityNamedInStories } = destination;
 
   return {
+    // A known city that no story names yet is a thin page: keep it out of search results.
+    ...(cityNamedInStories ? {} : { robots: { index: false, follow: true } }),
     title: `${city}, ${country} Travel Stories`,
     description: `Explore travel stories, tips, and inspiration from ${city}, ${country}. Discover the best experiences and destinations in ${city}.`,
     openGraph: {
