@@ -10,12 +10,12 @@ jest.mock('next/link', () => {
   };
 });
 
-// Mock the ResponsiveImage component
-jest.mock('@/components/ui/ResponsiveImage', () => {
+// Mock the ResponsiveImageV2 component (the image component StoryCard actually uses)
+jest.mock('@/components/ui/ResponsiveImageV2', () => {
   return {
     __esModule: true,
     // eslint-disable-next-line @next/next/no-img-element
-    default: ({ src, alt }: { src: string; alt: string }) => {
+    ResponsiveImageV2: ({ src, alt }: { src: string; alt: string }) => {
       return <img src={src} alt={alt} data-testid="responsive-image" />;
     },
   };
@@ -25,7 +25,7 @@ jest.mock('@/components/ui/ResponsiveImage', () => {
 jest.mock('@/components/ui/FreshnessIndicator', () => {
   return {
     __esModule: true,
-    default: ({ publishedDate }: { publishedDate: string }) => {
+    FreshnessIndicator: ({ publishedDate }: { publishedDate: string }) => {
       return <span data-testid="freshness-indicator">{publishedDate}</span>;
     },
   };
@@ -92,9 +92,9 @@ describe('StoryCard Component', () => {
 
   it('renders the tags', () => {
     render(<StoryCard story={sampleStory} />);
-    expect(screen.getByText('travel')).toBeInTheDocument();
-    expect(screen.getByText('japan')).toBeInTheDocument();
-    expect(screen.getByText('adventure')).toBeInTheDocument();
+    expect(screen.getByText('#travel')).toBeInTheDocument();
+    expect(screen.getByText('#japan')).toBeInTheDocument();
+    expect(screen.getByText('#adventure')).toBeInTheDocument();
   });
 
   it('renders the photographer credit', () => {
@@ -118,7 +118,8 @@ describe('StoryCard Component', () => {
   it('renders the responsive image with correct props', () => {
     render(<StoryCard story={sampleStory} />);
     const image = screen.getByTestId('responsive-image');
-    expect(image).toHaveAttribute('src', 'https://example.com/image.jpg');
+    // StoryCard validates the image against its curated photo list, so a non-curated URL is replaced.
+    expect(image.getAttribute('src')).toMatch(/^https:\/\/images\.unsplash\.com\//);
     expect(image).toHaveAttribute('alt', 'Test Story');
   });
 

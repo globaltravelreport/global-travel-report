@@ -39,7 +39,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/offers',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
-    lastModified: currentDate,
+    // No lastModified: these pages' content is not tied to a known edit date, and
+    // stamping them with "now" on every request teaches Google to ignore lastmod.
     changeFrequency: route === '' || route === '/stories' || route === '/categories' ? 'daily' as const : 'monthly' as const,
     priority: route === '' ? 1 : route === '/categories' ? 0.9 : 0.8,
   }));

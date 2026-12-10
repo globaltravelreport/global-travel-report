@@ -21,14 +21,15 @@ const story: Story = {
 };
 
 describe('enhanced schema generator', () => {
-  it('uses the editorial organisation and visible source relationship', () => {
+  it('credits the editorial organisation and does not expose a source that the page does not show', () => {
     const schema = generateEnhancedNewsArticleSchema(story);
 
     expect(schema.author).toMatchObject({
       '@type': 'Organization',
       name: 'Global Travel Report Editorial Desk'
     });
-    expect(schema.isBasedOn).toBe(story.sourceUrl);
+    // The site does not display the original source, so structured data must not point to it.
+    expect(schema).not.toHaveProperty('isBasedOn');
     expect(schema.isAccessibleForFree).toBe(true);
   });
 

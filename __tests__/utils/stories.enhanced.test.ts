@@ -50,14 +50,25 @@ describe('stories utilities', () => {
     it('returns unique categories', async () => {
       // Mock the database to return test stories
       const mockStories = [
-        { category: 'X', id: '1', slug: 'test1', title: 'Test 1', excerpt: 'Test excerpt', body: 'Test body', publishedAt: '2024-01-01', author: 'Test', country: 'Test', tags: [] },
-        { category: 'Y', id: '2', slug: 'test2', title: 'Test 2', excerpt: 'Test excerpt', body: 'Test body', publishedAt: '2024-01-01', author: 'Test', country: 'Test', tags: [] },
-        { category: 'X', id: '3', slug: 'test3', title: 'Test 3', excerpt: 'Test excerpt', body: 'Test body', publishedAt: '2024-01-01', author: 'Test', country: 'Test', tags: [] },
+        { category: 'Cruise', id: '1', slug: 'test1', title: 'Test 1', excerpt: 'Test excerpt', body: 'Test body', publishedAt: '2024-01-01', author: 'Test', country: 'Test', tags: [] },
+        { category: 'Destinations', id: '2', slug: 'test2', title: 'Test 2', excerpt: 'Test excerpt', body: 'Test body', publishedAt: '2024-01-01', author: 'Test', country: 'Test', tags: [] },
+        { category: 'Cruise', id: '3', slug: 'test3', title: 'Test 3', excerpt: 'Test excerpt', body: 'Test body', publishedAt: '2024-01-01', author: 'Test', country: 'Test', tags: [] },
       ];
       mockDB({ getAllStories: jest.fn().mockResolvedValue(mockStories) });
 
       const result = await storiesUtils.getUniqueCategories();
-      expect(result).toEqual(['X', 'Y']);
+      // Categories are normalised to the site's canonical category names
+      expect(result).toEqual(['Cruise', 'Destinations']);
+    });
+  });
+
+  describe('getUniqueCategories normalisation', () => {
+    it('maps unknown categories to Travel News', async () => {
+      mockDB({ getAllStories: jest.fn().mockResolvedValue([
+        { category: 'Not A Real Category', id: '1', slug: 'test1', title: 'Test 1', excerpt: 'e', body: 'b', publishedAt: '2024-01-01', author: 'Test', country: 'Test', tags: [] },
+      ]) });
+
+      expect(await storiesUtils.getUniqueCategories()).toEqual(['Travel News']);
     });
   });
 

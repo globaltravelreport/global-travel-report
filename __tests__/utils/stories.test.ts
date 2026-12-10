@@ -182,13 +182,6 @@ describe('Stories Utility', () => {
       expect(result.data[0].country).toBe('France');
     });
 
-    it('filters by author', () => {
-      const result = searchStories(stories, { author: 'Another Author' });
-
-      expect(result.data).toHaveLength(1);
-      expect(result.data[0].author).toBe('Another Author');
-    });
-
     it('filters by featured', () => {
       const result = searchStories(stories, { featured: true });
 

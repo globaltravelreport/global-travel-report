@@ -110,8 +110,8 @@ export default function NotFound() {
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {[
-                  { name: 'Europe', href: '/destinations/europe', color: 'bg-green-100 text-green-800' },
-                  { name: 'Asia', href: '/destinations/asia', color: 'bg-red-100 text-red-800' },
+                  { name: 'Europe', href: '/search?q=Europe', color: 'bg-green-100 text-green-800' },
+                  { name: 'Asia', href: '/search?q=Asia', color: 'bg-red-100 text-red-800' },
                   { name: 'Cruise', href: '/categories/cruise', color: 'bg-blue-100 text-blue-800' },
                   { name: 'Accommodation', href: '/categories/accommodation', color: 'bg-purple-100 text-purple-800' },
                   { name: 'Adventure', href: '/categories/adventure', color: 'bg-orange-100 text-orange-800' },

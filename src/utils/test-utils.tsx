@@ -267,7 +267,7 @@ export function mockIntersectionObserver(isIntersecting: boolean = true) {
 
     constructor(private callback: IntersectionObserverCallback) {}
 
-    observe = jest.fn(() => {
+    observe = jest.fn((_target?: Element) => {
       this.callback([
         {
           isIntersecting,

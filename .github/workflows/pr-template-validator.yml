@@ -7,25 +7,21 @@ on:
 jobs:
   validate-pr:
     runs-on: ubuntu-latest
+    # Labels are set through the Issues API, so the token needs write access to
+    # issues and pull requests. Without this block the default read-only token
+    # fails with "Resource not accessible by integration".
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v3
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-
-      - name: Install dependencies
-        run: |
-          npm install @actions/core @actions/github js-yaml
+      - uses: actions/checkout@v4
 
       - name: Validate PR Template
-        uses: actions/github-script@v6
+        uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
-            const yaml = require('js-yaml');
-            const path = require('path');
 
             async function main() {
               const pr = context.payload.pull_request;
@@ -82,13 +78,18 @@ jobs:
                 labels.add('incomplete');
               }
 
-              // Update PR labels
-              await github.rest.issues.setLabels({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: pr.number,
-                labels: Array.from(labels)
-              });
+              // Update PR labels. Labelling is a courtesy, so a failure (for example a
+              // read-only token on a fork PR) must not fail the whole check.
+              try {
+                await github.rest.issues.setLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: pr.number,
+                  labels: Array.from(labels)
+                });
+              } catch (error) {
+                core.warning(`Could not update PR labels: ${error.message}`);
+              }
             }
 
             await main(); 

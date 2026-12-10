@@ -67,6 +67,13 @@ export function generateEnhancedNewsArticleSchema(story: Story, siteUrl: string 
 
     'isAccessibleForFree': true,
 
+    // Stories are published by the editorial desk; individual bylines are not shown on the site.
+    'author': {
+      '@type': 'Organization',
+      'name': 'Global Travel Report Editorial Desk',
+      'url': canonicalSiteUrl
+    },
+
     'mainEntityOfPage': {
       '@type': 'WebPage',
       '@id': `${canonicalSiteUrl}/stories/${story.slug}`

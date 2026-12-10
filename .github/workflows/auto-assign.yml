@@ -7,11 +7,16 @@ on:
 jobs:
   assign-reviewers:
     runs-on: ubuntu-latest
+    # Requesting reviewers and commenting need write access to pull requests and issues.
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Assign Reviewers
-        uses: actions/github-script@v6
+        uses: actions/github-script@v7
         with:
           script: |
             const pr = context.payload.pull_request;
@@ -83,26 +88,35 @@ jobs:
               selectedReviewers.add(reviewers.security[0]);
             }
             
-            // Request reviews
-            if (selectedReviewers.size > 0) {
+            // Request reviews. Reviewer assignment is a convenience: the teams may not exist
+            // (or the token may be read-only on a fork PR), so failures only produce a warning.
+            if (selectedReviewers.size === 0) {
+              core.info('No reviewers matched this pull request.');
+              return;
+            }
+
+            const teams = Array.from(selectedReviewers);
+            try {
               await github.rest.pulls.requestReviewers({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 pull_number: pr.number,
-                team_reviewers: Array.from(selectedReviewers)
+                team_reviewers: teams
               });
-              
+
               // Add comment explaining reviewer selection
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: pr.number,
-                body: `Automatically assigned the following teams for review:\n${Array.from(selectedReviewers).map(r => `- ${r}`).join('\n')}`
+                body: `Automatically assigned the following teams for review:\n${teams.map(r => `- ${r}`).join('\n')}`
               });
+            } catch (error) {
+              core.warning(`Could not assign reviewers (${teams.join(', ')}): ${error.message}`);
             }
 
       - name: Check Review Requirements
-        uses: actions/github-script@v6
+        uses: actions/github-script@v7
         with:
           script: |
             const pr = context.payload.pull_request;
@@ -112,34 +126,17 @@ jobs:
               'security': 2,
               'breaking-change': 2
             };
-            
+
             let required = 1; // Default required reviews
-            
+
             // Increase required reviews based on labels
             pr.labels.forEach(label => {
               if (requiredReviews[label.name]) {
                 required = Math.max(required, requiredReviews[label.name]);
               }
             });
-            
-            // Update branch protection if needed
-            if (required > 1) {
-              await github.rest.repos.updateBranchProtection({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                branch: pr.base.ref,
-                required_status_checks: null,
-                enforce_admins: true,
-                required_pull_request_reviews: {
-                  required_approving_review_count: required
-                },
-                restrictions: null
-              });
-              
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: pr.number,
-                body: `This PR requires ${required} approving reviews before it can be merged.`
-              });
-            } 
+
+            // This step used to rewrite the branch protection rules of the base branch (and
+            // replace them with a rule that had no required status checks). A workflow should
+            // never change repository protection settings, so it now only reports the number.
+            core.info(`This PR needs ${required} approving review(s).`);
