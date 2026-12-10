@@ -16,6 +16,12 @@ import { StoryDatabase } from '../src/services/storyDatabase.ts';
 import { SupabaseStoryStore } from '../src/services/supabaseStoryStore.ts';
 import { UnsplashService } from '../src/services/unsplashService.ts';
 import { checkStoryDiversity } from '../src/utils/storyDiversity.ts';
+import {
+  CATEGORY_KEYWORDS,
+  getCountryCopyContext,
+  inferCategory,
+  inferCountry
+} from '../src/utils/storyClassification.ts';
 
 dotenv.config({ path: '.env.local' });
 
@@ -62,22 +68,6 @@ const DEFAULT_FEEDS = [
   'https://www.cntraveler.com/feed/rss',
   'https://rss.nytimes.com/services/xml/rss/nyt/Travel.xml'
 ];
-
-const CATEGORY_KEYWORDS = {
-  'Air Travel': ['flight', 'airline', 'airport', 'aviation', 'aircraft', 'route', 'lounge'],
-  Cruise: ['cruise', 'ship', 'voyage', 'port', 'sailing', 'river cruise'],
-  Accommodation: ['hotel', 'resort', 'accommodation', 'suite', 'lodging', 'villa'],
-  Destinations: ['destination', 'city', 'country', 'island', 'beach', 'region'],
-  Tours: ['tour', 'itinerary', 'guide', 'excursion', 'experience', 'activity', 'rail', 'train'],
-  'Travel Deals': ['deal', 'sale', 'discount', 'offer', 'fare', 'value', 'budget'],
-  'Travel Safety': ['warning', 'advice', 'visa', 'passport', 'safety', 'alert', 'security', 'health'],
-  'Food & Drink': ['food', 'drink', 'dining', 'restaurant', 'cuisine', 'culinary', 'wine', 'bar'],
-  'Luxury Travel': ['luxury', 'premium', 'first class', 'business class', 'high-end', 'exclusive'],
-  'Sustainable Travel': ['sustainable', 'eco', 'responsible', 'carbon', 'green', 'conservation'],
-  'Travel Tech': ['app', 'technology', 'digital', 'esim', 'wifi', 'booking platform', 'online'],
-  'Finance & Points': ['points', 'miles', 'credit card', 'currency', 'bank', 'insurance', 'money', 'rewards'],
-  'Travel News': ['travel news', 'tourism', 'travel industry', 'industry', 'association', 'council', 'merger', 'agency', 'agent', 'operator']
-};
 
 const ALLOWED_CATEGORIES = [...Object.keys(CATEGORY_KEYWORDS), 'Travel News'];
 
@@ -350,32 +340,6 @@ function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-function inferCategory(text) {
-  const lower = text.toLowerCase();
-  const scores = Object.entries(CATEGORY_KEYWORDS).map(([category, keywords]) => ({
-    category,
-    score: keywords.reduce((total, keyword) => {
-      const matches = lower.match(new RegExp(`\\b${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'));
-      return total + (matches?.length || 0);
-    }, 0)
-  }));
-
-  const industryScore = scores.find((item) => item.category === 'Travel News')?.score || 0;
-  const specialistBest = scores
-    .filter((item) => item.category !== 'Travel News')
-    .sort((a, b) => b.score - a.score)[0];
-
-  if (industryScore >= 2 && (!specialistBest || industryScore > specialistBest.score)) {
-    return 'Travel News';
-  }
-
-  if (specialistBest?.score) {
-    return specialistBest.category;
-  }
-
-  return 'Travel News';
-}
-
 function normaliseCategory(value, fallback = 'Travel News') {
   const candidates = String(value || '')
     .split(/[|,;/]/)
@@ -428,16 +392,6 @@ function selectDiverseCandidates(candidates, limit) {
   }
 
   return selected;
-}
-
-function inferCountry(text) {
-  const countries = [
-    'Australia', 'New Zealand', 'Japan', 'Thailand', 'Indonesia', 'Fiji',
-    'United States', 'Canada', 'United Kingdom', 'France', 'Italy', 'Spain',
-    'Greece', 'Singapore', 'China', 'India', 'Vietnam', 'Global'
-  ];
-  const lower = text.toLowerCase();
-  return countries.find((country) => lower.includes(country.toLowerCase())) || 'Global';
 }
 
 function extractTags(text) {
@@ -555,7 +509,7 @@ function buildOriginalFallbackTitle(source, category) {
     return buildFallbackTitle(cleaned);
   }
 
-  const country = inferCountry(`${source.title} ${source.content}`);
+  const country = inferCountry(source.content, source.title);
   const brand = extractTravelBrand(source.title);
   const categoryLabel = category === 'Air Travel' ? 'Airline' : category;
   const subject = brand || (country !== 'Global' ? country : categoryLabel);
@@ -578,13 +532,16 @@ function buildMetaExcerpt(text = '') {
 }
 
 function buildFallbackRewrite(source, reason = '') {
-  const category = normaliseCategory(source.category, inferCategory(`${source.title} ${source.content}`));
-  const country = inferCountry(`${source.title} ${source.content}`);
+  const category = normaliseCategory(source.category, inferCategory(source.content, source.title));
+  const country = inferCountry(source.content, source.title);
   const title = buildOriginalFallbackTitle(source, category);
+  // Only name a country in the copy when the headline itself does. The stored
+  // country can come from a passing mention in the source and must not be
+  // written into the prose as if it were the subject ("Sydney hotel in Italy").
+  const { inTitle: countryInTitle, where } = getCountryCopyContext(country, title);
   // Original bridging copy only — never paste verbatim source sentences (hasCopiedSentence / copyright).
   const brand = extractTravelBrand(source.title);
-  const where = country !== 'Global' ? ` in ${country}` : '';
-  const who = brand || (country !== 'Global' ? country : 'the operator');
+  const who = brand || (countryInTitle ? country : 'the operator');
   const paragraphs = [
     `${title.replace(/[.!?]$/, '')}${where} is the development Australian travellers are watching in ${category.toLowerCase()}. Early reporting points to key supplier moves and schedule notes rather than a finished timetable.`.trim(),
     `Coverage so far centres on ${who}, with limited confirmed detail on dates, inventory and who is affected. Treat early notes as provisional until the operator booking path catches up.`.trim(),
@@ -606,7 +563,7 @@ function buildFallbackRewrite(source, reason = '') {
     category,
     country,
     tags: extractTags(`${source.title} ${source.content} ${category}`),
-    imageQuery: `${country !== 'Global' ? country : category} ${category} travel news`,
+    imageQuery: countryInTitle ? `${country} ${category} travel news` : `${category} travel news`,
     imageAltText: `${category} scene connected to ${title}`,
     fallbackReason: reason,
     fallback: true,
@@ -745,8 +702,8 @@ function normaliseFeedItem(item, feedUrl) {
     sourceName: stripHtml(item.feedTitle || ''),
     guid: item.guid || link,
     originalPublishedAt: parseDate(item.isoDate || item.pubDate || item.published),
-    category: inferCategory(`${title} ${content}`),
-    country: inferCountry(`${title} ${content}`),
+    category: inferCategory(content, title),
+    country: inferCountry(content, title),
     rssWordCount: wordCount(content)
   };
 }
