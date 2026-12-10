@@ -47,7 +47,7 @@ export const rateLimitBypassSchema = z.object({
 export const errorReportSchema = z.object({
   message: z.string().min(1),
   stack: z.string().optional(),
-  context: z.record(z.any()).optional()
+  context: z.record(z.string(), z.any()).optional()
 });
 
 export const contactSchema = z.object({

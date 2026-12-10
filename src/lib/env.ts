@@ -55,7 +55,7 @@ function validateEnv(): EnvConfig {
   } catch (_error) {
     if (_error instanceof z.ZodError) {
       console.error('❌ Environment validation failed:');
-      _error.errors.forEach((err) => {
+      _error.issues.forEach((err) => {
         console.error(`  ${err.path.join('.')}: ${err.message}`);
       });
     }

@@ -234,7 +234,7 @@ export function createApiHandler<T = any>(
         } catch (_error) {
           if (_error instanceof z.ZodError) {
             const response = createValidationErrorResponse('Invalid request data', {
-              errors: _error.errors.map(e => ({
+              errors: _error.issues.map(e => ({
                 field: e.path.join('.'),
                 message: e.message,
               })),
@@ -253,7 +253,7 @@ export function createApiHandler<T = any>(
         } catch (_error) {
           if (_error instanceof z.ZodError) {
             const response = createValidationErrorResponse('Invalid query parameters', {
-              errors: _error.errors.map(e => ({
+              errors: _error.issues.map(e => ({
                 field: e.path.join('.'),
                 message: e.message,
               })),
