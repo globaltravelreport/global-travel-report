@@ -1,6 +1,5 @@
 // Contact form API route
 import { NextRequest } from "next/server";
-import { createHash } from 'crypto';
 import { verifyRecaptcha } from '@/utils/recaptcha';
 import { ContactFormRequest } from '@/src/api/types';
 import { createApiResponse } from '@/utils/api-response';
@@ -10,6 +9,7 @@ import config from '@/src/config';
 import { rateLimit } from '@/utils/rate-limit';
 import { getRequestIp } from '@/utils/request-ip';
 import { SupabaseStoryStore } from '@/src/services/supabaseStoryStore';
+import { checkFillTime, checkSharedRateLimit, hasTooManyLinks, hashClientIp, isHoneypotFilled } from '@/utils/form-guard';
 
 function errorResponse(message: string, status: number) {
   return createApiResponse({ error: message, message }, { status });
@@ -27,7 +27,7 @@ async function saveMessage(data: ContactFormRequest, req: NextRequest): Promise<
     }
 
     const ip = getRequestIp(req);
-    const ipHash = ip === 'unknown' ? null : createHash('sha256').update(ip).digest('hex');
+    const ipHash = ip === 'unknown' ? null : hashClientIp(ip);
 
     await SupabaseStoryStore.saveContactMessage({
       name: data.name.trim(),
@@ -131,6 +131,12 @@ async function sendNotificationEmail(data: ContactFormRequest): Promise<void> {
   }
 }
 
+const SUCCESS_MESSAGE = 'Message sent successfully. We will get back to you soon!';
+
+function fakeSuccess() {
+  return createApiResponse({ message: SUCCESS_MESSAGE });
+}
+
 /**
  * Handle OPTIONS requests for CORS preflight
  */
@@ -148,6 +154,21 @@ export const POST = async (req: NextRequest) => {
 
     const data = await req.json() as ContactFormRequest;
 
+    // Bot traps. Bots get a fake "success" so they learn nothing; nothing is saved or emailed.
+    if (isHoneypotFilled(data)) {
+      console.warn('Contact form: honeypot field filled, ignoring submission');
+      return fakeSuccess();
+    }
+
+    const fillTime = checkFillTime(data);
+    if (fillTime === 'too_fast') {
+      console.warn('Contact form: submitted too quickly, ignoring submission');
+      return fakeSuccess();
+    }
+    if (fillTime === 'missing') {
+      return errorResponse('Please reload the page and try again.', 400);
+    }
+
     // Basic validation
     if (
       !data || typeof data !== 'object' ||
@@ -158,6 +179,16 @@ export const POST = async (req: NextRequest) => {
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)
     ) {
       return errorResponse('Please fill in your name, a valid email address and a message.', 400);
+    }
+
+    if (hasTooManyLinks(data.message, data.subject, data.name)) {
+      return errorResponse('Please remove some of the links from your message and try again.', 400);
+    }
+
+    // Shared limit across all server instances: 5 per visitor and 100 in total per hour.
+    const allowed = await checkSharedRateLimit(req, { form: 'contact', ipMax: 5, globalMax: 100, windowSeconds: 3600 });
+    if (!allowed) {
+      return errorResponse('Too many messages. Please try again later.', 429);
     }
 
     // Check if we're in development mode
@@ -195,9 +226,7 @@ export const POST = async (req: NextRequest) => {
 
     await sendNotificationEmail(data);
 
-    return createApiResponse({
-      message: 'Message sent successfully. We will get back to you soon!'
-    });
+    return createApiResponse({ message: SUCCESS_MESSAGE });
   } catch (error) {
     logError(error, { context: 'Contact form submission' });
 

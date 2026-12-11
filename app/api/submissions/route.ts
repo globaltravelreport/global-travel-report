@@ -7,6 +7,8 @@ import { sendSubmissionNotification } from '@/services/brevoService';
 import DOMPurify from 'isomorphic-dompurify';
 import { isAuthorizationResponse, requireRole } from '@/lib/admin-auth';
 import { rateLimit } from '@/utils/rate-limit';
+import { verifyRecaptcha } from '@/utils/recaptcha';
+import { checkFillTime, checkSharedRateLimit, hasTooManyLinks, isHoneypotFilled } from '@/utils/form-guard';
 
 /**
  * POST /api/submissions
@@ -23,6 +25,30 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
+
+    // Bot traps. Bots get a fake "success"; nothing is stored or emailed.
+    const fakeSuccess = () => NextResponse.json({
+      success: true,
+      message: 'Thank you for your submission! Our editorial team will review it and get back to you soon.',
+      submissionId: `submission_${Date.now()}`
+    });
+
+    if (isHoneypotFilled(body)) {
+      console.warn('Submission form: honeypot field filled, ignoring submission');
+      return fakeSuccess();
+    }
+
+    const fillTime = checkFillTime(body);
+    if (fillTime === 'too_fast') {
+      console.warn('Submission form: submitted too quickly, ignoring submission');
+      return fakeSuccess();
+    }
+    if (fillTime === 'missing') {
+      return NextResponse.json(
+        { error: 'Please reload the page and try again.' },
+        { status: 400 }
+      );
+    }
 
     // Extract form data
     const {
@@ -66,6 +92,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (hasTooManyLinks(content, title, name)) {
+      return NextResponse.json(
+        { error: 'Please remove some of the links from your submission and try again.' },
+        { status: 400 }
+      );
+    }
+
+    // Shared limit across all server instances: 3 per visitor and 50 in total per hour.
+    const allowed = await checkSharedRateLimit(request, { form: 'submissions', ipMax: 3, globalMax: 50, windowSeconds: 3600 });
+    if (!allowed) {
+      return NextResponse.json(
+        { error: 'Too many submissions. Please try again later.' },
+        { status: 429 }
+      );
+    }
+
     // Validate reCAPTCHA
     if (!recaptchaToken) {
       return NextResponse.json(
@@ -82,21 +124,10 @@ export async function POST(request: NextRequest) {
           { status: 503 }
         );
       }
-      const recaptchaResponse = await fetch(
-        'https://www.google.com/recaptcha/api/siteverify',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            secret: process.env.RECAPTCHA_SECRET_KEY,
-            response: recaptchaToken,
-          }).toString(),
-        }
-      );
+      // Checks success, hostname (and score/action if v3).
+      const recaptchaOk = await verifyRecaptcha(recaptchaToken);
 
-      const recaptchaResult = await recaptchaResponse.json();
-
-      if (!recaptchaResult.success) {
+      if (!recaptchaOk) {
         return NextResponse.json(
           { error: 'reCAPTCHA verification failed. Please try again.' },
           { status: 400 }

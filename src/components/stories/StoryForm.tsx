@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, FormEvent } from 'react'
+import { useState, useEffect, useRef, FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ReCaptcha } from '@/components/ui/ReCaptcha'
@@ -28,6 +28,13 @@ export function StoryForm() {
   const [recaptchaToken, setRecaptchaToken] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [error, setError] = useState('')
+  const [honeypot, setHoneypot] = useState('')
+  // When the form was shown; the server rejects instant (bot) submissions.
+  const formStartedAt = useRef<number>(0)
+
+  useEffect(() => {
+    formStartedAt.current = Date.now()
+  }, [])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -46,7 +53,7 @@ export function StoryForm() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...formData, recaptchaToken }),
+        body: JSON.stringify({ ...formData, recaptchaToken, company_website: honeypot, formStartedAt: formStartedAt.current }),
       })
 
       if (!response.ok) {
@@ -65,6 +72,7 @@ export function StoryForm() {
         tags: '',
       })
       setRecaptchaToken('')
+      formStartedAt.current = Date.now()
     } catch (err) {
       setError('Something went wrong. Please try again.')
       setStatus('error')
@@ -73,6 +81,19 @@ export function StoryForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Honeypot: hidden from people and screen readers, tempting for bots. */}
+      <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+        <label htmlFor="company_website">Leave this field empty</label>
+        <input
+          type="text"
+          id="company_website"
+          name="company_website"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
       <div>
         <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
           Your Name

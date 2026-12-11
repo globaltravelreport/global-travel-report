@@ -434,6 +434,34 @@ export class SupabaseStoryStore {
    * Store a contact form message in public.contact_messages (service role only).
    * Throws if Supabase is not configured or the insert fails.
    */
+  /**
+   * Shared (cross-instance) rate limit via public.check_form_rate_limit.
+   * @returns 'ok' (attempt recorded), 'ip_limit' or 'global_limit'
+   */
+  public static async checkFormRateLimit(params: {
+    form: string;
+    ipHash: string;
+    ipMax: number;
+    globalMax: number;
+    windowSeconds: number;
+  }): Promise<'ok' | 'ip_limit' | 'global_limit'> {
+    const result = await this.request<string>('rpc/check_form_rate_limit', {
+      method: 'POST',
+      body: {
+        p_form: params.form,
+        p_ip_hash: params.ipHash,
+        p_ip_max: params.ipMax,
+        p_global_max: params.globalMax,
+        p_window_seconds: params.windowSeconds
+      }
+    });
+
+    if (result === 'ip_limit' || result === 'global_limit') {
+      return result;
+    }
+    return 'ok';
+  }
+
   public static async saveContactMessage(message: ContactMessageInput): Promise<void> {
     await this.request('contact_messages', {
       method: 'POST',

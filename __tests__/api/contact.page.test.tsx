@@ -73,4 +73,24 @@ describe('Contact page', () => {
 
     expect(await screen.findByText(/could not save your message/i)).toBeTruthy();
   });
+
+  it('has a hidden honeypot and sends the form start time', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const { container } = render(<ContactPage />);
+    const honeypot = container.querySelector('#company_website') as HTMLInputElement;
+    expect(honeypot).toBeTruthy();
+    expect(honeypot.tabIndex).toBe(-1);
+    expect(honeypot.getAttribute('autocomplete')).toBe('off');
+    expect(honeypot.closest('[aria-hidden="true"]')).toBeTruthy();
+
+    fillForm();
+    fireEvent.click(screen.getByText('solve-captcha'));
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(typeof body.formStartedAt).toBe('number');
+    expect(body.formStartedAt).toBeGreaterThan(0);
+    expect(body.company_website ?? '').toBe('');
+  });
 });
