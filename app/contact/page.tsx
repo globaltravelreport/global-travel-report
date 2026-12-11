@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import ReCAPTCHA from 'react-google-recaptcha';
 
 const contactFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -14,10 +15,14 @@ const contactFormSchema = z.object({
 
 type ContactFormData = z.infer<typeof contactFormSchema>;
 
+const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY || '';
+
 export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'success' | 'error' | null>(null);
   const [submitMessage, setSubmitMessage] = useState('');
+  const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
+  const recaptchaRef = useRef<ReCAPTCHA>(null);
 
   const {
     register,
@@ -29,6 +34,12 @@ export default function ContactPage() {
   });
 
   const onSubmit = async (data: ContactFormData) => {
+    if (RECAPTCHA_SITE_KEY && !recaptchaToken) {
+      setSubmitStatus('error');
+      setSubmitMessage('Please tick "I\'m not a robot" before sending your message.');
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitStatus(null);
 
@@ -37,25 +48,29 @@ export default function ContactPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(recaptchaToken ? { 'X-Recaptcha-Token': recaptchaToken } : {}),
         },
         body: JSON.stringify(data),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
 
       if (response.ok) {
         setSubmitStatus('success');
-        setSubmitMessage(result.message || 'Message sent successfully!');
+        setSubmitMessage(result?.data?.message || 'Message sent successfully!');
         reset();
       } else {
         setSubmitStatus('error');
-        setSubmitMessage(result.message || 'Failed to send message. Please try again.');
+        setSubmitMessage(result?.message || 'Failed to send message. Please try again.');
       }
     } catch (_error) {
       setSubmitStatus('error');
       setSubmitMessage('Network error. Please check your connection and try again.');
     } finally {
       setIsSubmitting(false);
+      // reCAPTCHA tokens are single-use, so always ask for a fresh one.
+      recaptchaRef.current?.reset();
+      setRecaptchaToken(null);
     }
   };
 
@@ -169,6 +184,18 @@ export default function ContactPage() {
                     <p className="mt-1 text-sm text-red-600">{errors.message.message}</p>
                   )}
                 </div>
+
+                {RECAPTCHA_SITE_KEY ? (
+                  <div className="flex justify-center">
+                    <ReCAPTCHA
+                      ref={recaptchaRef}
+                      sitekey={RECAPTCHA_SITE_KEY}
+                      onChange={(token) => setRecaptchaToken(token)}
+                      onExpired={() => setRecaptchaToken(null)}
+                      onErrored={() => setRecaptchaToken(null)}
+                    />
+                  </div>
+                ) : null}
 
                 <div>
                   <button
