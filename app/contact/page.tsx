@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -10,7 +10,9 @@ const contactFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Please enter a valid email address'),
   subject: z.string().min(5, 'Subject must be at least 5 characters'),
-  message: z.string().min(10, 'Message must be at least 10 characters')
+  message: z.string().min(10, 'Message must be at least 10 characters'),
+  // Hidden decoy field: real visitors never fill it in.
+  company_website: z.string().optional()
 });
 
 type ContactFormData = z.infer<typeof contactFormSchema>;
@@ -23,6 +25,12 @@ export default function ContactPage() {
   const [submitMessage, setSubmitMessage] = useState('');
   const [recaptchaToken, setRecaptchaToken] = useState<string | null>(null);
   const recaptchaRef = useRef<ReCAPTCHA>(null);
+  // When the form was shown; the server rejects instant (bot) submissions.
+  const formStartedAt = useRef<number>(0);
+
+  useEffect(() => {
+    formStartedAt.current = Date.now();
+  }, []);
 
   const {
     register,
@@ -50,7 +58,7 @@ export default function ContactPage() {
           'Content-Type': 'application/json',
           ...(recaptchaToken ? { 'X-Recaptcha-Token': recaptchaToken } : {}),
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, formStartedAt: formStartedAt.current }),
       });
 
       const result = await response.json().catch(() => ({}));
@@ -59,6 +67,7 @@ export default function ContactPage() {
         setSubmitStatus('success');
         setSubmitMessage(result?.data?.message || 'Message sent successfully!');
         reset();
+        formStartedAt.current = Date.now();
       } else {
         setSubmitStatus('error');
         setSubmitMessage(result?.message || 'Failed to send message. Please try again.');
@@ -113,6 +122,18 @@ export default function ContactPage() {
               )}
 
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                {/* Honeypot: hidden from people and screen readers, tempting for bots. */}
+                <div aria-hidden="true" style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, overflow: 'hidden' }}>
+                  <label htmlFor="company_website">Leave this field empty</label>
+                  <input
+                    type="text"
+                    id="company_website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    {...register('company_website')}
+                  />
+                </div>
+
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
                     Your Name *

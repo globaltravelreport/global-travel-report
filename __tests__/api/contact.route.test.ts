@@ -7,6 +7,7 @@ const mockConfig = { api: { recaptcha: { secretKey: 'test-secret', siteKey: 'tes
 const mockVerify = jest.fn();
 const mockSave = jest.fn();
 const mockIsConfigured = jest.fn();
+const mockRateLimit = jest.fn();
 
 jest.mock('@/src/config', () => ({ __esModule: true, default: mockConfig }));
 jest.mock('@/utils/recaptcha', () => ({ verifyRecaptcha: (...args: unknown[]) => mockVerify(...args) }));
@@ -14,6 +15,7 @@ jest.mock('@/src/services/supabaseStoryStore', () => ({
   SupabaseStoryStore: {
     isConfigured: () => mockIsConfigured(),
     saveContactMessage: (...args: unknown[]) => mockSave(...args),
+    checkFormRateLimit: (...args: unknown[]) => mockRateLimit(...args),
   },
 }));
 
@@ -35,6 +37,7 @@ function makeRequest(body: unknown, headers: Record<string, string> = {}) {
 }
 
 const validBody = {
+  formStartedAt: Date.now() - 60_000,
   name: 'Jane Traveller',
   email: 'jane@example.com',
   subject: 'Partnership',
@@ -48,6 +51,8 @@ describe('POST /api/contact', () => {
     mockVerify.mockResolvedValue(true);
     mockSave.mockResolvedValue(undefined);
     mockIsConfigured.mockReturnValue(true);
+    mockRateLimit.mockResolvedValue('ok');
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -238,5 +243,71 @@ describe('POST /api/contact', () => {
     }
     const res = await POST(makeRequest(validBody, headers));
     expect(res.status).toBe(429);
+  });
+
+  describe('spam protection', () => {
+    it('fake-succeeds without saving, emailing or checking reCAPTCHA when the honeypot is filled', async () => {
+      process.env.RESEND_API_KEY = 're_test';
+      const fetchMock = jest.fn();
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const res = await POST(makeRequest({ ...validBody, company_website: 'http://spam.example' }, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(200);
+      expect((await res.json()).success).toBe(true);
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(mockVerify).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('fake-succeeds without saving when the form was submitted in under 3 seconds', async () => {
+      const res = await POST(makeRequest({ ...validBody, formStartedAt: Date.now() - 500 }, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(200);
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(mockVerify).not.toHaveBeenCalled();
+    });
+
+    it('asks the visitor to reload when the form timestamp is missing', async () => {
+      const { formStartedAt: _omit, ...withoutTimestamp } = validBody;
+      const res = await POST(makeRequest(withoutTimestamp, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(400);
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    it('rejects messages with more than 5 links', async () => {
+      const spam = { ...validBody, message: 'a http://a.com b http://b.com c http://c.com d http://d.com e http://e.com f http://f.com' };
+      const res = await POST(makeRequest(spam, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(400);
+      expect(mockSave).not.toHaveBeenCalled();
+    });
+
+    it('returns 429 when the shared (database) rate limit is hit, before checking reCAPTCHA', async () => {
+      mockRateLimit.mockResolvedValue('ip_limit');
+      const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(429);
+      expect(mockVerify).not.toHaveBeenCalled();
+      expect(mockSave).not.toHaveBeenCalled();
+      expect(mockRateLimit).toHaveBeenCalledWith(expect.objectContaining({ form: 'contact', ipMax: 5, globalMax: 100 }));
+    });
+
+    it('never sends a raw IP to the shared rate limiter', async () => {
+      await POST(makeRequest(validBody, { 'x-recaptcha-token': 't', 'x-forwarded-for': '198.51.100.7' }));
+      const arg = mockRateLimit.mock.calls[0][0];
+      expect(JSON.stringify(arg)).not.toContain('198.51.100.7');
+      expect(arg.ipHash).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    it('fails open (still saves) when the shared rate limit check errors', async () => {
+      mockRateLimit.mockRejectedValue(new Error('db down'));
+      const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(200);
+      expect(mockSave).toHaveBeenCalledTimes(1);
+      expect((console.error as jest.Mock).mock.calls.flat().join(' ')).toMatch(/Form rate limit check failed/);
+    });
+
+    it('still rejects a missing reCAPTCHA token', async () => {
+      mockVerify.mockResolvedValue(false);
+      const res = await POST(makeRequest(validBody));
+      expect(res.status).toBe(403);
+      expect(mockSave).not.toHaveBeenCalled();
+    });
   });
 });
