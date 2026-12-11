@@ -52,6 +52,32 @@ export function hasTooManyLinks(...texts: Array<string | undefined | null>): boo
   return countLinks(...texts) > MAX_LINKS;
 }
 
+/**
+ * Rate-limit key for an IP. IPv6 visitors are grouped by their /64 network,
+ * because one visitor can freely rotate through the addresses inside it.
+ */
+export function normalizeIpForRateLimit(ip: string): string {
+  const value = ip.trim().toLowerCase().split('%')[0];
+  if (!value.includes(':')) {
+    return value;
+  }
+
+  // IPv4-mapped IPv6 (::ffff:1.2.3.4) is really an IPv4 address.
+  const mapped = value.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mapped) {
+    return mapped[1];
+  }
+
+  const [head, tail] = value.split('::');
+  const headParts = head ? head.split(':') : [];
+  const tailParts = tail === undefined ? [] : tail ? tail.split(':') : [];
+  const missing = Math.max(0, 8 - headParts.length - tailParts.length);
+  const groups = tail === undefined ? headParts : [...headParts, ...Array(missing).fill('0'), ...tailParts];
+  const prefix = groups.slice(0, 4).map((g) => (g || '0').replace(/^0+(?=.)/, ''));
+  while (prefix.length < 4) prefix.push('0');
+  return `${prefix.join(':')}::/64`;
+}
+
 /** Salted (HMAC) hash of the client IP. The raw IP is never stored. */
 export function hashClientIp(ip: string): string {
   const salt =
@@ -59,7 +85,7 @@ export function hashClientIp(ip: string): string {
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_SERVICE_KEY ||
     'gtr-form-rate-limit';
-  return createHmac('sha256', `gtr-form-rate-limit:${salt}`).update(ip).digest('hex');
+  return createHmac('sha256', `gtr-form-rate-limit:${salt}`).update(normalizeIpForRateLimit(ip)).digest('hex');
 }
 
 export interface SharedRateLimitOptions {
