@@ -53,6 +53,87 @@ describe('POST /api/contact', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+    delete process.env.RESEND_API_KEY;
+    delete process.env.CONTACT_NOTIFY_EMAIL;
+  });
+
+  describe('email notification (Resend)', () => {
+    const originalFetch = global.fetch;
+    let fetchMock: jest.Mock;
+
+    beforeEach(() => {
+      fetchMock = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+      global.fetch = fetchMock as unknown as typeof fetch;
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+    });
+
+    it('emails the saved message to the default address with reply-to set to the visitor', async () => {
+      process.env.RESEND_API_KEY = 'test-resend-key';
+      const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+
+      expect(res.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('https://api.resend.com/emails');
+      expect(init.headers.Authorization).toBe('Bearer test-resend-key');
+      const payload = JSON.parse(init.body);
+      expect(payload.from).toBe('Global Travel Report <onboarding@resend.dev>');
+      expect(payload.to).toEqual(['admin@telenational.com.au']);
+      expect(payload.reply_to).toBe('jane@example.com');
+      expect(payload.subject).toBe('GTR contact: Partnership');
+      expect(payload.text).toContain('Jane Traveller');
+      expect(payload.text).toContain(validBody.message);
+      expect(mockSave.mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[0]);
+    });
+
+    it('uses CONTACT_NOTIFY_EMAIL when set and the name when there is no subject', async () => {
+      process.env.RESEND_API_KEY = 'test-resend-key';
+      process.env.CONTACT_NOTIFY_EMAIL = 'other@example.com';
+      const { subject: _subject, ...noSubject } = validBody;
+      await POST(makeRequest(noSubject, { 'x-recaptcha-token': 't' }));
+      const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(payload.to).toEqual(['other@example.com']);
+      expect(payload.subject).toBe('GTR contact: Jane Traveller');
+    });
+
+    it('escapes HTML in the email body', async () => {
+      process.env.RESEND_API_KEY = 'test-resend-key';
+      await POST(makeRequest({ ...validBody, message: '<script>alert(1)</script>' }, { 'x-recaptcha-token': 't' }));
+      const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(payload.html).not.toContain('<script>');
+      expect(payload.html).toContain('&lt;script&gt;');
+    });
+
+    it('still returns success when Resend rejects the email', async () => {
+      process.env.RESEND_API_KEY = 'test-resend-key';
+      fetchMock.mockResolvedValue({ ok: false, status: 422 });
+      const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(200);
+    });
+
+    it('still returns success when the Resend request throws', async () => {
+      process.env.RESEND_API_KEY = 'test-resend-key';
+      fetchMock.mockRejectedValue(new Error('network down'));
+      const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(200);
+    });
+
+    it('skips emailing when RESEND_API_KEY is not set', async () => {
+      const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(200);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('does not email when the message could not be saved', async () => {
+      process.env.RESEND_API_KEY = 'test-resend-key';
+      mockSave.mockRejectedValue(new Error('insert failed'));
+      const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+      expect(res.status).toBe(500);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 
   it('verifies the reCAPTCHA header token and stores the message', async () => {
