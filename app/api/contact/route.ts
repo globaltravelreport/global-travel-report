@@ -47,6 +47,90 @@ async function saveMessage(data: ContactFormRequest, req: NextRequest): Promise<
   }
 }
 
+const DEFAULT_NOTIFY_EMAIL = 'admin@telenational.com.au';
+const RESEND_TIMEOUT_MS = 8000;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Strip CR/LF so user input cannot inject extra header lines. */
+function singleLine(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
+/**
+ * Email the saved message via Resend. Never throws: the visitor's submission
+ * already succeeded once the message is stored.
+ */
+async function sendNotificationEmail(data: ContactFormRequest): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return;
+  }
+
+  try {
+    const name = singleLine(data.name);
+    const email = singleLine(data.email);
+    const subject = typeof data.subject === 'string' ? singleLine(data.subject) : '';
+    const message = data.message.trim();
+    const timestamp = new Date().toISOString();
+    const to = (process.env.CONTACT_NOTIFY_EMAIL || '').trim() || DEFAULT_NOTIFY_EMAIL;
+
+    const text = [
+      'New contact form message on Global Travel Report',
+      '',
+      `Name: ${name}`,
+      `Email: ${email}`,
+      `Subject: ${subject || '(none)'}`,
+      `Received: ${timestamp}`,
+      '',
+      'Message:',
+      message,
+    ].join('\n');
+
+    const html = [
+      '<h2>New contact form message on Global Travel Report</h2>',
+      '<table cellpadding="4" style="border-collapse:collapse">',
+      `<tr><td><strong>Name</strong></td><td>${escapeHtml(name)}</td></tr>`,
+      `<tr><td><strong>Email</strong></td><td>${escapeHtml(email)}</td></tr>`,
+      `<tr><td><strong>Subject</strong></td><td>${escapeHtml(subject || '(none)')}</td></tr>`,
+      `<tr><td><strong>Received</strong></td><td>${escapeHtml(timestamp)}</td></tr>`,
+      '</table>',
+      `<p style="white-space:pre-wrap">${escapeHtml(message)}</p>`,
+    ].join('\n');
+
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: 'Global Travel Report <onboarding@resend.dev>',
+        to: [to],
+        reply_to: email,
+        subject: `GTR contact: ${subject || name}`.slice(0, 200),
+        text,
+        html,
+      }),
+      signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      console.error(`Contact form: notification email failed (Resend status ${response.status})`);
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.name : 'unknown error';
+    console.error(`Contact form: notification email failed (${reason})`);
+  }
+}
+
 /**
  * Handle OPTIONS requests for CORS preflight
  */
@@ -108,6 +192,8 @@ export const POST = async (req: NextRequest) => {
     if (!saved) {
       return errorResponse('Sorry, we could not save your message. Please try again later.', 500);
     }
+
+    await sendNotificationEmail(data);
 
     return createApiResponse({
       message: 'Message sent successfully. We will get back to you soon!'
