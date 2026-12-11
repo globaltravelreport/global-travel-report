@@ -1,0 +1,161 @@
+/**
+ * @jest-environment node
+ */
+import { NextRequest } from 'next/server';
+
+const mockConfig = { api: { recaptcha: { secretKey: 'test-secret', siteKey: 'test-site' } } };
+const mockVerify = jest.fn();
+const mockSave = jest.fn();
+const mockIsConfigured = jest.fn();
+
+jest.mock('@/src/config', () => ({ __esModule: true, default: mockConfig }));
+jest.mock('@/utils/recaptcha', () => ({ verifyRecaptcha: (...args: unknown[]) => mockVerify(...args) }));
+jest.mock('@/src/services/supabaseStoryStore', () => ({
+  SupabaseStoryStore: {
+    isConfigured: () => mockIsConfigured(),
+    saveContactMessage: (...args: unknown[]) => mockSave(...args),
+  },
+}));
+
+import { POST } from '../../app/api/contact/route';
+
+let ipCounter = 0;
+function makeRequest(body: unknown, headers: Record<string, string> = {}) {
+  ipCounter += 1;
+  return new NextRequest('http://localhost/api/contact', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-for': `203.0.113.${ipCounter}`,
+      'user-agent': 'jest-agent',
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+const validBody = {
+  name: 'Jane Traveller',
+  email: 'jane@example.com',
+  subject: 'Partnership',
+  message: 'Hello, I would like to talk about a partnership.',
+};
+
+describe('POST /api/contact', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockConfig.api.recaptcha.secretKey = 'test-secret';
+    mockVerify.mockResolvedValue(true);
+    mockSave.mockResolvedValue(undefined);
+    mockIsConfigured.mockReturnValue(true);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('verifies the reCAPTCHA header token and stores the message', async () => {
+    const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 'good-token' }));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.data.message).toMatch(/sent successfully/i);
+    expect(mockVerify).toHaveBeenCalledWith('good-token');
+    expect(mockSave).toHaveBeenCalledTimes(1);
+    const saved = mockSave.mock.calls[0][0];
+    expect(saved).toMatchObject({
+      name: 'Jane Traveller',
+      email: 'jane@example.com',
+      subject: 'Partnership',
+      userAgent: 'jest-agent',
+    });
+    expect(saved.ipHash).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('also accepts the token in the JSON body', async () => {
+    const res = await POST(makeRequest({ ...validBody, recaptchaToken: 'body-token' }));
+    expect(res.status).toBe(200);
+    expect(mockVerify).toHaveBeenCalledWith('body-token');
+  });
+
+  it('rejects the message with 403 when reCAPTCHA fails and stores nothing', async () => {
+    mockVerify.mockResolvedValue(false);
+    const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 'bad' }));
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.success).toBe(false);
+    expect(json.message).toMatch(/reCAPTCHA/);
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('rejects a request with no token (fail closed)', async () => {
+    mockVerify.mockImplementation(async (token: string) => Boolean(token));
+    const res = await POST(makeRequest(validBody));
+    expect(res.status).toBe(403);
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with 503 when the verifier throws', async () => {
+    mockVerify.mockRejectedValue(new Error('network down'));
+    const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+    expect(res.status).toBe(503);
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('fails closed with 503 when the reCAPTCHA secret is not configured', async () => {
+    mockConfig.api.recaptcha.secretKey = '';
+    const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+    expect(res.status).toBe(503);
+    expect(mockVerify).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('returns a clear 500 error when the insert fails', async () => {
+    mockSave.mockRejectedValue(new Error('Supabase contact_messages request failed: 404 {"message":"relation does not exist"}'));
+    const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+    const json = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(json.success).toBe(false);
+    expect(json.message).toMatch(/could not save your message/i);
+  });
+
+  it('returns a clear 500 error when Supabase is not configured', async () => {
+    mockIsConfigured.mockReturnValue(false);
+    const res = await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+    expect(res.status).toBe(500);
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('does not log the message body when the insert fails', async () => {
+    mockSave.mockRejectedValue(new Error('Supabase contact_messages request failed: 400 {"details":"Failing row contains (secret message text)"}'));
+    await POST(makeRequest(validBody, { 'x-recaptcha-token': 't' }));
+    const logged = (console.error as jest.Mock).mock.calls.flat().join(' ');
+    expect(logged).not.toContain('secret message text');
+  });
+
+  it.each([
+    ['missing name', { ...validBody, name: '' }],
+    ['bad email', { ...validBody, email: 'not-an-email' }],
+    ['empty message', { ...validBody, message: '   ' }],
+    ['message too long', { ...validBody, message: 'x'.repeat(5001) }],
+    ['subject too long', { ...validBody, subject: 'x'.repeat(301) }],
+  ])('rejects invalid input with 400: %s', async (_label, body) => {
+    const res = await POST(makeRequest(body, { 'x-recaptcha-token': 't' }));
+    expect(res.status).toBe(400);
+    expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it('rate limits after 5 messages from the same IP', async () => {
+    const headers = { 'x-recaptcha-token': 't', 'x-forwarded-for': '198.51.100.99' };
+    for (let i = 0; i < 5; i += 1) {
+      const ok = await POST(makeRequest(validBody, headers));
+      expect(ok.status).toBe(200);
+    }
+    const res = await POST(makeRequest(validBody, headers));
+    expect(res.status).toBe(429);
+  });
+});

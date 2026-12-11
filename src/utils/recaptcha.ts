@@ -63,7 +63,7 @@ export async function verifyRecaptcha(
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: `secret=${secretKey}&response=${token}`,
+        body: new URLSearchParams({ secret: secretKey, response: token }).toString(),
       }
     );
 

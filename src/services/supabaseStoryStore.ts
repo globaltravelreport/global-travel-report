@@ -87,6 +87,15 @@ type SupabaseStoryRow = {
   metadata?: Record<string, unknown>;
 };
 
+export type ContactMessageInput = {
+  name: string;
+  email: string;
+  subject?: string | null;
+  message: string;
+  ipHash?: string | null;
+  userAgent?: string | null;
+};
+
 export type StoryDraft = {
   id: string;
   story_id?: string | null;
@@ -419,6 +428,25 @@ export class SupabaseStoryStore {
     const saved = rows?.[0] ? this.toStory(rows[0]) : story;
     await revalidateStoryCache(saved.slug ? [`/stories/${saved.slug}`] : []);
     return saved;
+  }
+
+  /**
+   * Store a contact form message in public.contact_messages (service role only).
+   * Throws if Supabase is not configured or the insert fails.
+   */
+  public static async saveContactMessage(message: ContactMessageInput): Promise<void> {
+    await this.request('contact_messages', {
+      method: 'POST',
+      body: {
+        name: message.name,
+        email: message.email,
+        subject: message.subject || null,
+        message: message.message,
+        ip_hash: message.ipHash || null,
+        user_agent: message.userAgent ? message.userAgent.slice(0, 300) : null
+      },
+      prefer: 'return=minimal'
+    });
   }
 
   public static async saveDraft(story: Story): Promise<void> {
