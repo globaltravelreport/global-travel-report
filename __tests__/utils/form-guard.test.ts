@@ -12,7 +12,7 @@ jest.mock('@/src/services/supabaseStoryStore', () => ({
   },
 }));
 
-import { checkFillTime, checkSharedRateLimit, countLinks, hashClientIp, isHoneypotFilled } from '@/utils/form-guard';
+import { normalizeIpForRateLimit, checkFillTime, checkSharedRateLimit, countLinks, hashClientIp, isHoneypotFilled } from '@/utils/form-guard';
 
 const req = (ip?: string) =>
   new NextRequest('http://localhost/api/x', { method: 'POST', headers: ip ? { 'x-forwarded-for': ip } : {} });
@@ -83,5 +83,15 @@ describe('form-guard', () => {
     mockCheck.mockResolvedValue('ok');
     await checkSharedRateLimit(req(), { form: 'contact', ipMax: 5, globalMax: 100 });
     expect(mockCheck).toHaveBeenCalledWith(expect.objectContaining({ ipMax: 100, globalMax: 100 }));
+  });
+
+  it('groups IPv6 addresses by /64 and leaves IPv4 alone', () => {
+    expect(normalizeIpForRateLimit('203.0.113.5')).toBe('203.0.113.5');
+    expect(normalizeIpForRateLimit('::ffff:203.0.113.5')).toBe('203.0.113.5');
+    expect(normalizeIpForRateLimit('2a09:bac5:56bf:db9::15e:120')).toBe('2a09:bac5:56bf:db9::/64');
+    expect(normalizeIpForRateLimit('2a09:bac5:56bf:0db9:1:2:3:4')).toBe('2a09:bac5:56bf:db9::/64');
+    expect(normalizeIpForRateLimit('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(hashClientIp('2a09:bac5:56bf:db9::15e:120')).toBe(hashClientIp('2a09:bac5:56bf:db9:1:2:3:4'));
+    expect(hashClientIp('2a09:bac5:56bf:db9::1')).not.toBe(hashClientIp('2a09:bac5:56bf:db8::1'));
   });
 });
