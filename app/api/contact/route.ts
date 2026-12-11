@@ -8,6 +8,7 @@ import { createApiResponse, createValidationErrorResponse } from '@/utils/api-re
 import { logError } from '@/utils/error-handler';
 import { createApiHandler, createOptionsHandler } from '@/utils/api-handler';
 import config from '@/src/config';
+import { rateLimit } from '@/utils/rate-limit';
 
 /**
  * Send an email (Edge-compatible version)
@@ -24,7 +25,7 @@ async function sendEmail(data: ContactFormRequest): Promise<boolean> {
     console.log('Contact form submission received:');
     console.log(`From: ${data.name} <${data.email}>`);
     console.log(`Subject: ${data.subject || 'New message from website'}`);
-    console.log(`Message: ${data.message}`);
+    console.log(`Message length: ${data.message.length}`);
 
     // For now, we'll simulate a successful email send
     // In production, replace this with an HTTP API call to your email service
@@ -46,10 +47,24 @@ export const OPTIONS = createOptionsHandler();
  */
 export const POST = async (req: NextRequest) => {
   try {
+    const limited = await rateLimit(req, { maxRequests: 5, windowMs: 10 * 60 * 1000 });
+    if (!limited.success) {
+      return createApiResponse(
+        new Error('Too many messages. Please try again later.'),
+        { status: 429 }
+      );
+    }
+
     const data = await req.json() as ContactFormRequest;
 
     // Basic validation
-    if (!data.name || !data.email || !data.message) {
+    if (
+      typeof data.name !== 'string' || typeof data.email !== 'string' || typeof data.message !== 'string' ||
+      !data.name || !data.email || !data.message ||
+      data.name.length > 200 || data.email.length > 254 || data.message.length > 5000 ||
+      (data.subject !== undefined && (typeof data.subject !== 'string' || data.subject.length > 300)) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)
+    ) {
       return createApiResponse(
         new Error('Missing required fields'),
         { status: 400 }
@@ -76,8 +91,11 @@ export const POST = async (req: NextRequest) => {
         }
       } catch (_error) {
         console.error(_error);
-        // Continue processing in case of reCAPTCHA error
-        // This prevents the form from being completely blocked if reCAPTCHA has issues
+        // Fail closed: a reCAPTCHA outage must not open the form to spam bots.
+        return createApiResponse(
+          new Error('Verification failed. Please try again later.'),
+          { status: 503 }
+        );
       }
     }
 
@@ -99,7 +117,7 @@ export const POST = async (req: NextRequest) => {
     logError(error, { context: 'Contact form submission' });
 
     return createApiResponse(
-      error,
+      new Error('Failed to send message. Please try again later.'),
       {
         status: 500,
         headers: {

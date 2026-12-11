@@ -144,7 +144,7 @@ export function EnhancedSEO({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structuredData),
+            __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
           }}
         />
       )}
@@ -163,7 +163,7 @@ export function EnhancedSEO({
                 name: crumb.name,
                 item: crumb.url,
               })),
-            }),
+            }).replace(/</g, '\\u003c'),
           }}
         />
       )}

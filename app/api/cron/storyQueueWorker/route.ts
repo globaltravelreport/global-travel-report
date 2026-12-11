@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
           attempts: job.attempts,
           createdAt: job.created_at,
           finishedAt: job.finished_at,
-          lastError: job.last_error
+          hasError: Boolean(job.last_error)
         })),
         latestPipelineRun: summariseLatestPipelineRun(latestRuns[0] || null),
         timestamp: new Date().toISOString()

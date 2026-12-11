@@ -13,8 +13,11 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get('category');
     const slug = searchParams.get('slug');
     const id = searchParams.get('id');
-    const limit = parseInt(searchParams.get('limit') || '10', 10);
-    const page = parseInt(searchParams.get('page') || '1', 10);
+    // Clamp pagination so one request cannot pull the whole archive.
+    const rawLimit = parseInt(searchParams.get('limit') || '10', 10);
+    const rawPage = parseInt(searchParams.get('page') || '1', 10);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 10;
+    const page = Number.isFinite(rawPage) ? Math.min(Math.max(rawPage, 1), 10000) : 1;
 
     let stories = [];
 
@@ -61,8 +64,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message: 'Error fetching stories',
-        error: _error instanceof Error ? _error.message : 'Unknown error'
+        message: 'Error fetching stories'
       },
       { status: 500 }
     );

@@ -27,11 +27,7 @@ export async function POST(request: NextRequest) {
   } catch (_error) {
     console.error(_error);
     return NextResponse.json(
-      {
-        success: false,
-        message: _error instanceof Error ? _error.message : 'Unknown error',
-        error: JSON.stringify(_error)
-      },
+      { success: false, message: 'Verification failed' },
       { status: 500 }
     );
   }

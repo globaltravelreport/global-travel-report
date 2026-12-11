@@ -43,7 +43,7 @@ export function FAQSchema({ faqs, pageTitle, className = '' }: FAQSchemaProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structuredData, null, 0)
+            __html: JSON.stringify(structuredData, null, 0).replace(/</g, '\\u003c')
           }}
         />
       </Head>

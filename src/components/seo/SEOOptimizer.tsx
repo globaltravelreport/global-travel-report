@@ -210,7 +210,7 @@ export function SEOOptimizer({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(generateDefaultStructuredData()[0]),
+            __html: JSON.stringify(generateDefaultStructuredData()[0]).replace(/</g, '\\u003c'),
           }}
         />
       )}

@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestIp } from '@/src/utils/request-ip';
+import { isAuthorizationResponse, requireAdmin } from '@/lib/admin-auth';
+import { rateLimit } from '@/utils/rate-limit';
+
+const MAX_FIELD_LENGTH = 500;
+
+function cleanField(value: unknown): string {
+  return typeof value === 'string' ? value.slice(0, MAX_FIELD_LENGTH) : '';
+}
 
 /**
  * Affiliate Click Tracking API
@@ -11,6 +19,11 @@ import { getRequestIp } from '@/src/utils/request-ip';
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = await rateLimit(request, { maxRequests: 60, windowMs: 60 * 1000 });
+    if (!limited.success) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    }
+
     const body = await request.json();
     const {
       productId,
@@ -23,7 +36,7 @@ export async function POST(request: NextRequest) {
     } = body;
 
     // Validate required fields
-    if (!productId || !provider) {
+    if (!productId || !provider || typeof productId !== 'string' || typeof provider !== 'string') {
       return NextResponse.json(
         { error: 'Missing required fields: productId, provider' },
         { status: 400 }
@@ -32,14 +45,14 @@ export async function POST(request: NextRequest) {
 
     // Enhanced tracking data
     const trackingData = {
-      productId,
-      provider,
-      source: source || 'unknown',
-      timestamp: timestamp || new Date().toISOString(),
-      userAgent: userAgent || request.headers.get('user-agent') || '',
-      referrer: referrer || request.headers.get('referer') || '',
-      url: url || '',
-      ip: getRequestIp(request),
+      productId: cleanField(productId),
+      provider: cleanField(provider),
+      source: cleanField(source) || 'unknown',
+      timestamp: cleanField(timestamp) || new Date().toISOString(),
+      userAgent: cleanField(userAgent || request.headers.get('user-agent')),
+      referrer: cleanField(referrer || request.headers.get('referer')),
+      url: cleanField(url),
+      // Visitor IP addresses are not stored; only an anonymous hashed session id.
       sessionId: generateSessionId(request),
     };
 
@@ -48,7 +61,7 @@ export async function POST(request: NextRequest) {
     // 2. Send to analytics services (Google Analytics, Mixpanel, etc.)
     // 3. Trigger any necessary business logic
 
-    console.log('Affiliate click tracked:', trackingData);
+    console.log('Affiliate click tracked:', { productId: trackingData.productId, provider: trackingData.provider });
 
     // For now, we'll store in a simple JSON file or database
     await storeAffiliateClick(trackingData);
@@ -62,13 +75,7 @@ export async function POST(request: NextRequest) {
 
   } catch (__error) {
     console.error(__error);
-    return NextResponse.json(
-      {
-        error: 'Internal server error',
-        message: __error instanceof Error ? __error.message : 'Unknown error'
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -155,10 +162,15 @@ async function storeAffiliateClick(data: any): Promise<void> {
  * GET endpoint to retrieve affiliate click statistics
  */
 export async function GET(request: NextRequest) {
+  // Click logs are admin-only.
+  const authorization = await requireAdmin();
+  if (isAuthorizationResponse(authorization)) return authorization;
+
   try {
     const { searchParams } = new URL(request.url);
     const provider = searchParams.get('provider');
-    const limit = parseInt(searchParams.get('limit') || '100');
+    const parsedLimit = parseInt(searchParams.get('limit') || '100', 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 1000) : 100;
 
     // In production, this would query a database
     const fs = await import('fs/promises');
@@ -211,12 +223,6 @@ export async function GET(request: NextRequest) {
 
   } catch (__error) {
     console.error(__error);
-    return NextResponse.json(
-      {
-        error: 'Internal server error',
-        message: __error instanceof Error ? __error.message : 'Unknown error'
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
