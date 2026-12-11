@@ -132,7 +132,7 @@ export function EnhancedStorySchema({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(storyStructuredData, null, 0)
+            __html: JSON.stringify(storyStructuredData, null, 0).replace(/</g, '\\u003c')
           }}
         />
       </Head>
@@ -142,7 +142,7 @@ export function EnhancedStorySchema({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(breadcrumbStructuredData, null, 0)
+            __html: JSON.stringify(breadcrumbStructuredData, null, 0).replace(/</g, '\\u003c')
           }}
         />
       </Head>
@@ -153,7 +153,7 @@ export function EnhancedStorySchema({
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify(relatedArticlesData, null, 0)
+              __html: JSON.stringify(relatedArticlesData, null, 0).replace(/</g, '\\u003c')
             }}
           />
         </Head>

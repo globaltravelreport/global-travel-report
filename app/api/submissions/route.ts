@@ -6,6 +6,7 @@ import { sendSubmissionNotification } from '@/services/brevoService';
 // import { requireEditor } from '@/src/middleware/admin-auth'; // Unused import
 import DOMPurify from 'isomorphic-dompurify';
 import { isAuthorizationResponse, requireRole } from '@/lib/admin-auth';
+import { rateLimit } from '@/utils/rate-limit';
 
 /**
  * POST /api/submissions
@@ -13,6 +14,14 @@ import { isAuthorizationResponse, requireRole } from '@/lib/admin-auth';
  */
 export async function POST(request: NextRequest) {
   try {
+    const limited = await rateLimit(request, { maxRequests: 3, windowMs: 10 * 60 * 1000 });
+    if (!limited.success) {
+      return NextResponse.json(
+        { error: 'Too many submissions. Please try again later.' },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
 
     // Extract form data
@@ -35,6 +44,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const fieldLimits: Record<string, number> = {
+      name: 200, email: 254, title: 300, content: 20000, category: 100, country: 100, tags: 500, recaptchaToken: 4000,
+    };
+    for (const [field, max] of Object.entries(fieldLimits)) {
+      const value = body[field];
+      if (value !== undefined && (typeof value !== 'string' || value.length > max)) {
+        return NextResponse.json(
+          { error: `Invalid ${field}` },
+          { status: 400 }
+        );
+      }
+    }
+
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
@@ -54,9 +76,22 @@ export async function POST(request: NextRequest) {
 
     // Verify reCAPTCHA token
     try {
+      if (!process.env.RECAPTCHA_SECRET_KEY) {
+        return NextResponse.json(
+          { error: 'Verification is unavailable. Please try again later.' },
+          { status: 503 }
+        );
+      }
       const recaptchaResponse = await fetch(
-        `https://www.google.com/recaptcha/api/siteverify?secret=${process.env.RECAPTCHA_SECRET_KEY}&response=${recaptchaToken}`,
-        { method: 'POST' }
+        'https://www.google.com/recaptcha/api/siteverify',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            secret: process.env.RECAPTCHA_SECRET_KEY,
+            response: recaptchaToken,
+          }).toString(),
+        }
       );
 
       const recaptchaResult = await recaptchaResponse.json();
