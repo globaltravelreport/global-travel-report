@@ -9,7 +9,7 @@ import { assignUniqueStoryImages } from '../src/utils/storyImages';
 
 // Short ISR cache keeps the homepage fresh while cutting repeat Supabase reads
 // (egress was exhausting the quota and taking publishing offline).
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: {

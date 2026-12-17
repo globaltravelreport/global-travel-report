@@ -7,7 +7,7 @@ import { slugify } from '@/src/utils/url';
 import type { Story } from '@/types/Story';
 import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 /**
  * Generate a server-side sitemap for the website

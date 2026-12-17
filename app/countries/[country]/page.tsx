@@ -5,7 +5,7 @@ import { Story } from '@/types/Story';
 import type { Metadata } from 'next';
 import { slugify } from '@/src/utils/url';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 // Define the params type for Next.js 15
 type CountryParams = {

@@ -5,7 +5,7 @@ import { CATEGORIES } from '@/src/config/categories';
 import { getCountrySlugsWithStories } from '@/src/utils/countryRoutes';
 import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
-export const revalidate = 60;
+export const revalidate = 86400;
 
 /**
  * Generate a dynamic sitemap based on actual content

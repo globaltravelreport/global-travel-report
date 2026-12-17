@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import ArchiveClient from './ArchiveClient.tsx';
 import { getAllStories } from '@/src/utils/stories';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Story Archive',
