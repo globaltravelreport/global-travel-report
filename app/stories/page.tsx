@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import StoriesIndexClient from './StoriesIndexClient.tsx';
 import { getAllStories } from '@/src/utils/stories';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Travel Stories',

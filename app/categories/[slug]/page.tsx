@@ -10,7 +10,7 @@ import { CategoryStructuredData } from '@/src/components/seo/CategoryStructuredD
 import { categoryHasStories, filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 import { getUniqueStoryImageMap } from '@/src/utils/storyImages';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 type CategoryPageProps = {
   params: Promise<{

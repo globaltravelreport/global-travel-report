@@ -1,7 +1,7 @@
 import { getAllStories } from '@/src/utils/stories';
 import { capUnsplashImageWidth } from '@/utils/imageUrl';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 // Simple server-side story card component to avoid client-side rendering issues
 function SimpleStoryCard({ story }: { story: any }) {

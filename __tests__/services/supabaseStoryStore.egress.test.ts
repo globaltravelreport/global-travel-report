@@ -51,7 +51,7 @@ describe('SupabaseStoryStore egress diet', () => {
     expect(url.searchParams.get('offset')).toBeNull();
     expect(url.searchParams.get('status')).toBe('eq.published');
     expect(init.cache).toBeUndefined();
-    expect(init.next).toEqual({ revalidate: 60, tags: ['stories'] });
+    expect(init.next).toEqual({ revalidate: 3600, tags: ['stories'] });
   });
 
   it('can scope homepage lists by recency and a tighter limit', async () => {
@@ -74,7 +74,7 @@ describe('SupabaseStoryStore egress diet', () => {
     expect(url.searchParams.get('select')).toMatch(/(^|,)content(,|$)/);
     expect(url.searchParams.get('slug')).toBe('eq.canadian-rockies-banff-and-jasper-adventure');
     expect(url.searchParams.get('limit')).toBe('1');
-    expect(init.next).toEqual({ revalidate: 60, tags: ['stories'] });
+    expect(init.next).toEqual({ revalidate: 3600, tags: ['stories'] });
   });
 
   it('keeps admin/repair reads uncached when content is requested', async () => {

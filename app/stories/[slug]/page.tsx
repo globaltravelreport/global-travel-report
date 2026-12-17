@@ -31,7 +31,7 @@ type StoryParams = {
 };
 
 // Set revalidation time to ensure content is fresh
-export const revalidate = 3600; // Revalidate every hour
+export const revalidate = 86400; // Revalidate daily; publishing revalidates on demand
 
 export async function generateMetadata({ params }: { params: Promise<StoryParams> }): Promise<Metadata> {
   const { slug } = await params;

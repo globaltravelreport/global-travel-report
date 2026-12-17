@@ -6,7 +6,7 @@ import { Story } from '@/types/Story';
 import { resolveDestination } from '@/src/utils/destinationRoutes';
 import type { Metadata } from 'next';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 // Define the params type for Next.js 15
 type DestinationParams = {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { StoryDatabase } from '@/src/services/storyDatabase';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 export const runtime = 'edge';
 
 export async function GET(
