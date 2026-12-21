@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import StoriesIndexClient from './StoriesIndexClient.tsx';
 import { getAllStories } from '@/src/utils/stories';
+import { toStoryCards } from '@/src/utils/storyCards';
 
 export const revalidate = 3600;
 
@@ -51,5 +52,5 @@ export const metadata: Metadata = {
 
 export default async function StoriesPage() {
   const stories = await getAllStories();
-  return <StoriesIndexClient initialStories={stories} />;
+  return <StoriesIndexClient initialStories={toStoryCards(stories)} />;
 }

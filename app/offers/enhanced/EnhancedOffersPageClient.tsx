@@ -11,6 +11,18 @@ interface Props { promotionalOffers: PromotionalOffer[]; partnersByCategory: Rec
 
 const CATEGORIES = ['Accommodation', 'Transfers', 'eSIMs/Connectivity', 'Travel Insurance', 'Privacy', 'Finance'];
 
+/** Existing partners highlighted for Australian travellers planning overseas trips. No new partners are added here. */
+const TOP_PICK_NAMES = ['Airalo', 'EKTA', 'Wise', 'Trip.com'];
+
+const CATEGORY_BLURBS: Record<string, string> = {
+  Accommodation: 'Hotels, apartments and stays',
+  Transfers: 'Airport pickups and car hire',
+  'eSIMs/Connectivity': 'Mobile data abroad',
+  'Travel Insurance': 'Cover for trips overseas',
+  Privacy: 'Safer connections on public Wi-Fi',
+  Finance: 'Cards and international money transfers',
+};
+
 const OFFICIAL_LOGOS: Record<string, { src: string; source: string; dark?: boolean }> = {
   Airalo: { src: 'https://cdn-revamp.airalo.com/img/logo-homepage-header.png', source: 'Airalo media centre' },
   Wise: { src: 'https://d21buns5ku92am.cloudfront.net/69645/images/470347-01-Wise-logo-bright-green%20(1)-210bf3-large-1677594902.png', source: 'Wise newsroom' },
@@ -28,6 +40,12 @@ export default function EnhancedOffersPageClient({ partnersByCategory }: Props) 
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const partners = useMemo(() => partnersByCategory[selectedCategory] || [], [partnersByCategory, selectedCategory]);
+  const allPartners = useMemo(() => Object.values(partnersByCategory).flat(), [partnersByCategory]);
+  const topPicks = useMemo(
+    () => TOP_PICK_NAMES.map((name) => allPartners.find((partner) => partner.name === name)).filter((partner): partner is (typeof affiliatePartners)[number] => Boolean(partner)),
+    [allPartners]
+  );
+  const categoryOf = (name: string) => CATEGORIES.find((category) => (partnersByCategory[category] || []).some((partner) => partner.name === name)) || '';
 
   const visitPartner = (name: string, url: string) => {
     const tracked = createTrackedAffiliateLink(name.toLowerCase().replace(/\s+/g, '-'), url, { ...context, section: 'offers' });
@@ -52,14 +70,38 @@ export default function EnhancedOffersPageClient({ partnersByCategory }: Props) 
       <section className="border-b border-[#d8d0c3]">
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-20">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#7a5d1d]">Global Travel Report recommends</p>
-          <h1 className="mt-4 text-4xl font-bold tracking-[-0.025em] sm:text-5xl">Trusted Travel Partners</h1>
+          <h1 className="mt-4 text-4xl font-semibold tracking-[-0.02em] sm:text-5xl">Trusted Travel Partners</h1>
           <p className="mt-5 max-w-[65ch] text-lg leading-8 text-[#3f4d5b]">A concise directory of travel services independently selected by our editorial team for their practical relevance to travellers.</p>
           <p className="mt-7 max-w-[68ch] border-t border-[#d8d0c3] pt-5 text-base leading-7 text-[#4b5563]"><strong className="text-[#172536]">Affiliate disclosure:</strong> Some links are commercial partner links. We may receive a commission if you make a purchase, at no additional cost to you.</p>
         </div>
       </section>
 
+      {topPicks.length > 0 && (
+        <section className="border-b border-[#d8d0c3] bg-white/60" aria-labelledby="top-picks-heading">
+          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#7a5d1d]">Editor&apos;s selection</p>
+            <h2 id="top-picks-heading" className="mt-3 text-3xl font-semibold">Top Picks for Australian Travellers</h2>
+            <p className="mt-3 max-w-[65ch] text-base leading-7 text-[#3f4d5b]">Practical services our readers reach for most when planning and travelling overseas.</p>
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {topPicks.map((partner) => (
+                <article key={partner.name} className="flex flex-col rounded-xl border border-[#d8d0c3] bg-white p-5 shadow-sm">
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#6c531b]">{categoryOf(partner.name)}</p>
+                  <h3 className="mt-2 text-xl font-semibold">{partner.name}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-6 text-[#3f4d5b]">{partner.description}.</p>
+                  <button type="button" onClick={() => visitPartner(partner.name, partner.url)} className="mt-4 inline-flex min-h-11 items-center gap-2 self-start border-b-2 border-[#a9812d] text-sm font-bold text-[#172536] outline-none transition hover:border-[#172536] focus-visible:ring-2 focus-visible:ring-[#172536] focus-visible:ring-offset-4">
+                    Visit {partner.name} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /><span className="sr-only">(partner link)</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+            <p className="mt-5 text-xs leading-5 text-[#5f5a51]">Partner links: we may earn a commission if you buy through them, at no extra cost to you.</p>
+          </div>
+        </section>
+      )}
+
       <section className="mx-auto max-w-6xl px-5 py-12 sm:px-8 lg:py-16">
-        <h2 className="text-2xl font-bold">Partner directory</h2>
+        <h2 className="text-2xl font-semibold">Partner directory</h2>
+        <p className="mt-2 text-sm text-[#5f5a51]">{CATEGORY_BLURBS[selectedCategory]}</p>
         <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Partner categories">
           {CATEGORIES.map(category => <button key={category} type="button" role="tab" aria-selected={selectedCategory === category} onClick={() => setSelectedCategory(category)} className={`min-h-11 border px-4 py-2 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-[#172536] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f5f0e8] ${selectedCategory === category ? 'border-[#172536] bg-[#172536] text-white' : 'border-[#9f978a] bg-transparent text-[#172536] hover:bg-white'}`}>{category}</button>)}
         </div>

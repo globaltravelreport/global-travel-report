@@ -18,10 +18,16 @@ import { UnsplashService } from '../src/services/unsplashService.ts';
 import { checkStoryDiversity } from '../src/utils/storyDiversity.ts';
 import {
   CATEGORY_KEYWORDS,
-  getCountryCopyContext,
   inferCategory,
   inferCountry
 } from '../src/utils/storyClassification.ts';
+import {
+  buildFallbackTitle,
+  extractJson,
+  findGenericAiPhrases,
+  isFormulaFallbackTitle,
+  isThinOrFormulaCopy
+} from '../src/utils/publisherQuality.ts';
 
 dotenv.config({ path: '.env.local' });
 
@@ -69,7 +75,7 @@ const DEFAULT_FEEDS = [
   'https://rss.nytimes.com/services/xml/rss/nyt/Travel.xml'
 ];
 
-const ALLOWED_CATEGORIES = [...Object.keys(CATEGORY_KEYWORDS), 'Travel News'];
+const ALLOWED_CATEGORIES = [...new Set([...Object.keys(CATEGORY_KEYWORDS), 'Travel News'])];
 
 const CATEGORY_ALIASES = {
   airline: 'Air Travel',
@@ -315,7 +321,9 @@ async function enrichCandidateContent(source) {
   return {
     ...source,
     content: articleText,
-    rssSnippet: source.content
+    rssSnippet: source.content,
+    category: inferCategory(articleText, source.title),
+    country: inferCountry(articleText, source.title)
   };
 }
 
@@ -445,77 +453,6 @@ function splitSentences(text = '') {
     .filter((sentence) => wordCount(sentence) >= 8);
 }
 
-function buildFallbackTitle(text = '') {
-  const clean = stripHtml(text).replace(/\s+/g, ' ').trim();
-  if (clean.length <= 60) {
-    return clean;
-  }
-
-  const words = clean.split(/\s+/);
-  let title = '';
-  for (const word of words) {
-    const next = title ? `${title} ${word}` : word;
-    if (next.length > 60) {
-      break;
-    }
-    title = next;
-  }
-
-  const weakEndings = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'the', 'to', 'with']);
-  const titleWords = title.split(/\s+/).filter(Boolean);
-  while (titleWords.length > 4 && weakEndings.has(titleWords[titleWords.length - 1].toLowerCase())) {
-    titleWords.pop();
-  }
-
-  return titleWords.join(' ') || clean.slice(0, 60).replace(/\s+\S*$/, '');
-}
-
-function extractTravelBrand(text = '') {
-  const normalized = stripHtml(text).toLowerCase();
-  const brands = [
-    ['royal caribbean', 'Royal Caribbean'],
-    ['princess cruises', 'Princess Cruises'],
-    ['norwegian cruise line', 'Norwegian Cruise Line'],
-    ['carnival cruise', 'Carnival Cruise Line'],
-    ['virgin voyages', 'Virgin Voyages'],
-    ['celebrity cruises', 'Celebrity Cruises'],
-    ['msc cruises', 'MSC Cruises'],
-    ['viking', 'Viking'],
-    ['qantas', 'Qantas'],
-    ['jetstar', 'Jetstar'],
-    ['virgin australia', 'Virgin Australia'],
-    ['emirates', 'Emirates'],
-    ['singapore airlines', 'Singapore Airlines'],
-    ['air new zealand', 'Air New Zealand'],
-    ['airbnb', 'Airbnb'],
-    ['marriott', 'Marriott'],
-    ['hilton', 'Hilton'],
-    ['accor', 'Accor'],
-    ['ihg', 'IHG']
-  ];
-
-  return brands.find(([needle]) => normalized.includes(needle))?.[1] || '';
-}
-
-function buildOriginalFallbackTitle(source, category) {
-  // Prefer a cleaned source headline — never the old "X Update for Travellers" formula.
-  const cleaned = stripHtml(source.title || '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\s*[|\-—:]\s*(Travel Weekly|TravelPulse|Cruise Industry News|Cruise Critic|Time Out|Travel \+ Leisure).*$/i, '')
-    .trim();
-
-  if (cleaned.length >= 24) {
-    return buildFallbackTitle(cleaned);
-  }
-
-  const country = inferCountry(source.content, source.title);
-  const brand = extractTravelBrand(source.title);
-  const categoryLabel = category === 'Air Travel' ? 'Airline' : category;
-  const subject = brand || (country !== 'Global' ? country : categoryLabel);
-  return buildFallbackTitle(`${subject}: ${cleaned || categoryLabel + ' news Australian travellers should note'}`);
-}
-
 function buildMetaExcerpt(text = '') {
   const base = stripHtml(text).replace(/\s+/g, ' ').trim();
   // Prefer source/lead text only — never pad with a shared sitewide blurb.
@@ -529,47 +466,6 @@ function buildMetaExcerpt(text = '') {
   }
 
   return excerpt;
-}
-
-function buildFallbackRewrite(source, reason = '') {
-  const category = normaliseCategory(source.category, inferCategory(source.content, source.title));
-  const country = inferCountry(source.content, source.title);
-  const title = buildOriginalFallbackTitle(source, category);
-  // Only name a country in the copy when the headline itself does. The stored
-  // country can come from a passing mention in the source and must not be
-  // written into the prose as if it were the subject ("Sydney hotel in Italy").
-  const { inTitle: countryInTitle, where } = getCountryCopyContext(country, title);
-  // Original bridging copy only — never paste verbatim source sentences (hasCopiedSentence / copyright).
-  const brand = extractTravelBrand(source.title);
-  const who = brand || (countryInTitle ? country : 'the operator');
-  const paragraphs = [
-    `${title.replace(/[.!?]$/, '')}${where} is the development Australian travellers are watching in ${category.toLowerCase()}. Early reporting points to key supplier moves and schedule notes rather than a finished timetable.`.trim(),
-    `Coverage so far centres on ${who}, with limited confirmed detail on dates, inventory and who is affected. Treat early notes as provisional until the operator booking path catches up.`.trim(),
-    `What matters for readers is who is affected and when any change applies — departure dates, inclusions, cabin categories, fare rules and conditions can shift quickly once inventory is loaded.`,
-    `Australian travellers should weigh timing, fare rules and change fees against their itinerary, especially on long-haul trips where small supplier shifts can cascade into connections, insurance cover and hotel nights.`,
-    `Compare the claim against the operator's own booking path, loyalty rules and any official travel-advice updates before paying deposits or changing non-refundable flights, cruises or hotel plans.`,
-    `For now, treat early headlines as a planning signal only and wait for confirmed operator wording before changing bookings or assuming a route, ship, fare or hotel night is locked in.`
-  ].map((paragraph) => paragraph.replace(/\s+/g, ' ').trim()).filter((paragraph) => wordCount(paragraph) >= 8);
-
-  const excerptSeed = `${title}${where}: planning note for Australian travellers as details firm up.`.replace(/\s+/g, ' ').trim();
-
-  return {
-    status: 'accepted',
-    title,
-    excerpt: buildMetaExcerpt(excerptSeed),
-    publishedAt: source.originalPublishedAt,
-    paragraphs: paragraphs.slice(0, 6),
-    content: paragraphs.slice(0, 6).join('\n\n'),
-    category,
-    country,
-    tags: extractTags(`${source.title} ${source.content} ${category}`),
-    imageQuery: countryInTitle ? `${country} ${category} travel news` : `${category} travel news`,
-    imageAltText: `${category} scene connected to ${title}`,
-    fallbackReason: reason,
-    fallback: true,
-    // Non-formula fallback may auto-publish after buildStory gates (PR 224 intent).
-    safeFallback: true
-  };
 }
 
 function shouldRepairFallbackStory(story) {
@@ -664,19 +560,6 @@ async function repairPublishedFallbackStories() {
     console.warn('Published fallback story repair skipped:', error instanceof Error ? error.message : String(error));
     return 0;
   }
-}
-
-function extractJson(text) {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : text;
-  const start = candidate.indexOf('{');
-  const end = candidate.lastIndexOf('}');
-
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error('AI response did not contain a JSON object');
-  }
-
-  return JSON.parse(candidate.slice(start, end + 1));
 }
 
 function normaliseFeedItem(item, feedUrl) {
@@ -774,79 +657,6 @@ async function fetchRssCandidates(feedUrls) {
   return { candidates: unique, failures };
 }
 
-const GENERIC_AI_PHRASES = [
-  'whether you are a seasoned traveller',
-  'whether you\'re a seasoned traveller',
-  'hidden gem',
-  'must-visit',
-  'must visit',
-  'unforgettable experience',
-  'paradise',
-  'travellers are set to',
-  'travelers are set to',
-  'captivates travellers from all walks of life',
-  'in today\'s fast-paced world',
-  'it goes without saying',
-  'a testament to',
-  'nestled in the heart of',
-  'breathtaking views',
-  'bucket list',
-  'look no further',
-  'without further ado',
-  'in conclusion',
-  'delve into',
-  'dive into',
-  'unpack',
-  'game-changer',
-  'game changer',
-  'elevate your',
-  'seamless experience',
-  'update for travellers',
-  'practical context for travellers checking',
-  'giving travellers another reason to check',
-  'look beyond the headline',
-  'the safest approach is to treat the story',
-  'fresh luxury travel development',
-  'fresh cruise development',
-  'fresh airline development',
-  'kind of travel change that is worth checking'
-];
-
-function isFormulaFallbackTitle(title = '') {
-  return /update for travellers/i.test(title);
-}
-
-function isThinOrFormulaCopy(rewrite) {
-  const title = rewrite?.title || '';
-  const excerpt = rewrite?.excerpt || '';
-  const content = rewrite?.content || '';
-  const blob = `${title}\n${excerpt}\n${content}`;
-
-  if (isFormulaFallbackTitle(title)) {
-    return 'formula-fallback-title';
-  }
-  if (/practical context for travellers checking/i.test(excerpt)) {
-    return 'formula-excerpt';
-  }
-  if (/giving travellers another reason to check the details/i.test(content)) {
-    return 'formula-body';
-  }
-  if (findGenericAiPhrases(blob).length >= 2) {
-    return 'generic-ai-phrases';
-  }
-  // Titles that are mostly category labels with almost no news noun
-  if (/^(Australia|Canada|Global)?\s*(Airline|Cruise|Tours|Destinations|Accommodation|Travel News|Luxury Travel)\b/i.test(title)
-    && title.split(/\s+/).length <= 6) {
-    return 'thin-title';
-  }
-  return null;
-}
-
-function findGenericAiPhrases(text) {
-  const haystack = String(text || '').toLowerCase();
-  return GENERIC_AI_PHRASES.filter((phrase) => haystack.includes(phrase));
-}
-
 function buildRewritePrompt(source, previousError = '') {
   return `You are a human travel editor at Global Travel Report writing for Australian readers.
 
@@ -863,7 +673,7 @@ Hard rules:
 - Mention why the story matters to Australian travellers only where the source supports it.
 - Do not mention AI, automation, RSS, rewriting, prompts, or content generation.
 - Choose exactly one category from this list: ${ALLOWED_CATEGORIES.join(', ')}. Do not invent or modify category names.
-- Title: specific and factual for Australian travellers, under 70 characters. Must name the operator, place, or concrete change from the source. Never use "Update for Travellers", never use the pattern "Category Update for Travellers: …", never use category-only headlines, or vague stubs like "Why" / "How" with no object.
+- Title: complete, natural editorial headline (50 to 95 characters, never cut off mid-phrase). Must name the operator, place, or concrete change from the source. Never use "Update for Travellers" or category-only headlines.
 - Bad title examples to avoid: "Luxury Travel Update for Travellers: Inside Abercrombie Kent", "Australia Airline Update for Travellers: years How", "Greece Accommodation Update for Travellers: Wyndham Watching".
 - Good title examples: "Abercrombie & Kent adds Patagonia small-group departures", "Qantas tweaks Sydney–Tokyo schedule for peak season", "Wyndham expands Greece hotel pipeline".
 - Excerpt: one useful sentence, 140–155 characters, unique to THIS story — say what changed and for whom. Never reuse a shared blurb like "Practical context for travellers checking bookings…".
@@ -879,7 +689,7 @@ ${previousError ? `- Your previous response failed validation: ${previousError}.
 Return this JSON shape:
 {
   "status": "accepted",
-  "title": "specific factual headline under 70 characters",
+  "title": "complete natural editorial headline (50-95 chars, never cut off)",
   "excerpt": "useful meta description between 140 and 155 characters",
   "publishedAt": "${source.originalPublishedAt || new Date().toISOString()}",
   "paragraphs": ["4 to 7 short human-sounding paragraphs"],
@@ -895,7 +705,7 @@ Source URL: ${source.sourceUrl}
 Source published date: ${source.originalPublishedAt || 'unknown'}
 Source category hint: ${source.category}
 Source text:
-${truncate(source.content, 4200)}`;
+${truncate(source.content, 3200)}`;
 }
 
 async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIME_MS) {
@@ -916,13 +726,13 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
       break;
     }
 
-    const response = await generateStoryContent(buildRewritePrompt(source, previousError), {
-      // Moderate temperature: enough voice, low enough for reliable JSON from Workers AI.
-      temperature: attempt === 0 ? 0.4 : 0.35,
-      maxTokens: 1400
-    });
-
     try {
+      const response = await generateStoryContent(buildRewritePrompt(source, previousError), {
+        // Moderate temperature: enough voice, low enough for reliable JSON from Workers AI.
+        temperature: attempt === 0 ? 0.35 : 0.25,
+        maxTokens: 1400
+      });
+
       const candidate = extractJson(response.content);
       if (candidate.status !== 'accepted') {
         previousError = candidate.reason
@@ -931,19 +741,27 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
         continue;
       }
 
+      const candidateParagraphs = Array.isArray(candidate.paragraphs)
+        ? candidate.paragraphs.map(stripHtml).filter(Boolean)
+        : [];
+      if (!candidate.title || !candidate.excerpt || candidateParagraphs.length < 3) {
+        previousError = 'Response was missing title, excerpt, or at least 3 paragraphs. Return complete JSON.';
+        continue;
+      }
+
       const candidateText = [
         candidate.title,
         candidate.excerpt,
-        ...(Array.isArray(candidate.paragraphs) ? candidate.paragraphs : [])
+        ...candidateParagraphs
       ].join('\n');
       const banned = findGenericAiPhrases(candidateText);
       const formulaReason = isThinOrFormulaCopy({
-        title: candidate.title,
-        excerpt: candidate.excerpt,
-        content: Array.isArray(candidate.paragraphs) ? candidate.paragraphs.join('\n') : ''
+        title: String(candidate.title),
+        excerpt: String(candidate.excerpt),
+        content: candidateParagraphs.join('\n')
       });
       if (formulaReason) {
-        previousError = `Title/excerpt failed editorial voice check (${formulaReason}). Write a specific news headline naming the operator/place/change. Never use "Update for Travellers" or a shared practical-context excerpt.`;
+        previousError = `Copy failed editorial quality check (${formulaReason}). Write a complete news headline naming the operator/place/change and original article prose.`;
         continue;
       }
       if (banned.length > 0 && attempt < MAX_AI_REWRITE_ATTEMPTS - 1) {
@@ -955,33 +773,37 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
       break;
     } catch (error) {
       previousError = error instanceof Error ? error.message : String(error);
+      console.warn(`[AI REWRITE] Attempt ${attempt + 1}/${MAX_AI_REWRITE_ATTEMPTS} failed for "${source.title}": ${previousError}`);
     }
   }
 
+  // Hard quality gate: NEVER fall back to thin boilerplate filler for live publishing.
   if (!parsed) {
-    parsed = buildFallbackRewrite(source, previousError || 'AI response was not valid JSON');
-  }
-
-  const paragraphs = Array.isArray(parsed.paragraphs)
-    ? parsed.paragraphs.map(stripHtml).filter(Boolean)
-    : [];
-
-  if (!parsed.title || !parsed.excerpt || paragraphs.length < 3) {
-    parsed = buildFallbackRewrite(source, 'AI response was incomplete');
-  }
-
-  const phraseHits = findGenericAiPhrases([
-    parsed.title,
-    parsed.excerpt,
-    ...paragraphs
-  ].join('\n'));
-  if (phraseHits.length > 0 && !parsed.safeFallback) {
-    console.warn(`[HUMANIZE] Soft-fail phrases still present for "${parsed.title || source.title}": ${phraseHits.join(', ')}`);
+    return {
+      status: 'rejected',
+      reason: `ai-rewrite-failed: ${previousError || 'AI response was not valid JSON'}`
+    };
   }
 
   const finalParagraphs = Array.isArray(parsed.paragraphs)
     ? parsed.paragraphs.map(stripHtml).filter(Boolean)
     : [];
+
+  if (!parsed.title || !parsed.excerpt || finalParagraphs.length < 3) {
+    return {
+      status: 'rejected',
+      reason: 'ai-rewrite-failed: AI response was incomplete'
+    };
+  }
+
+  const phraseHits = findGenericAiPhrases([
+    parsed.title,
+    parsed.excerpt,
+    ...finalParagraphs
+  ].join('\n'));
+  if (phraseHits.length > 0) {
+    console.warn(`[HUMANIZE] Soft-fail phrases still present for "${parsed.title || source.title}": ${phraseHits.join(', ')}`);
+  }
 
   const finalText = [
     parsed.title,
@@ -996,25 +818,29 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
     };
   }
 
+  const inferredCategory = inferCategory(source.content, source.title);
+  const inferredCountry = inferCountry(source.content, source.title);
+  const cleanTitle = buildFallbackTitle(stripHtml(parsed.title), 110);
+
   const outgoing = {
     status: 'accepted',
-    title: stripHtml(parsed.title),
+    title: cleanTitle,
     excerpt: stripHtml(parsed.excerpt),
     paragraphs: finalParagraphs,
     content: finalParagraphs.join('\n\n'),
     publishedAt: parsed.publishedAt || source.originalPublishedAt,
-    category: normaliseCategory(parsed.category, source.category),
-    country: parsed.country || source.country || 'Global',
+    category: normaliseCategory(parsed.category, inferredCategory),
+    country: parsed.country || inferredCountry || 'Global',
     tags: Array.isArray(parsed.tags) ? parsed.tags.map(stripHtml).filter(Boolean).slice(0, 8) : extractTags(finalText),
-    imageQuery: stripHtml(parsed.imageQuery || `${source.country} ${source.category} travel`),
-    imageAltText: stripHtml(parsed.imageAltText || parsed.title || source.title),
-    fallback: Boolean(parsed.fallback),
-    safeFallback: Boolean(parsed.safeFallback)
+    imageQuery: stripHtml(parsed.imageQuery || `${inferredCountry} ${inferredCategory} travel`),
+    imageAltText: stripHtml(parsed.imageAltText || cleanTitle || source.title),
+    fallback: false,
+    safeFallback: false
   };
 
-  // Last line of defence: never hand formula voice to publish as a normal rewrite.
+  // Last line of defence: never hand formula, filler, or truncated copy to publish.
   const voiceFail = isThinOrFormulaCopy(outgoing);
-  if (voiceFail && !outgoing.fallback) {
+  if (voiceFail) {
     return {
       status: 'rejected',
       reason: `Editorial voice gate: ${voiceFail}`
@@ -1138,13 +964,13 @@ function buildStory(source, rewrite, image) {
     return fail('validation-failed:too-few-words', `fewer than ${MIN_REWRITTEN_WORDS} rewritten words`);
   }
 
-  // AI-failure fallbacks intentionally keep a cleaned source headline (non-formula).
-  // Do not zero publishes on that path after PR 224; still block copy for real AI rewrites.
-  const isFallback = Boolean(rewrite.fallback || rewrite.safeFallback);
-  if (!isFallback && normaliseForComparison(rewrite.title) === normaliseForComparison(source.title)) {
+  if (rewrite.fallback || rewrite.safeFallback) {
+    return fail('validation-failed:fallback-not-publishable', 'fallback/filler copy cannot be published');
+  }
+  if (normaliseForComparison(rewrite.title) === normaliseForComparison(source.title)) {
     return fail('validation-failed:copied-source-title', 'copied source title');
   }
-  if (!isFallback && hasCopiedSentence(source.content, `${rewrite.excerpt}\n${rewrite.content}`)) {
+  if (hasCopiedSentence(source.content, `${rewrite.excerpt}\n${rewrite.content}`)) {
     return fail('validation-failed:copied-source-sentence', 'copied source sentence');
   }
 

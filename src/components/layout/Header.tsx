@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 // import { Menu, X } from 'lucide-react';
 import { Button } from '../ui/button';
-import { FaMedium, FaYoutube, FaTiktok, FaTumblr } from "react-icons/fa6";
+import { FaYoutube } from "react-icons/fa6";
 import { cn } from '../../lib/utils';
 import { SocialLinks } from '../ui/SocialLinks';
 // Theme toggle has been removed
@@ -52,17 +53,8 @@ export default function Header() {
           </div>
           <div className="flex items-center space-x-6">
             <SocialLinks />
-            <a href="https://medium.com/@editorial_31000" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A14A] transition-colors" aria-label="Follow us on Medium">
-              <FaMedium className="w-4 h-4" />
-            </a>
             <a href="https://www.youtube.com/@GlobalTravelReport" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A14A] transition-colors" aria-label="Follow us on YouTube">
               <FaYoutube className="w-4 h-4" />
-            </a>
-            <a href="https://www.tiktok.com/@globaltravelreport" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A14A] transition-colors" aria-label="Follow us on TikTok">
-              <FaTiktok className="w-4 h-4" />
-            </a>
-            <a href="https://www.tumblr.com/blog/globaltravelreport" target="_blank" rel="noopener noreferrer" className="hover:text-[#C9A14A] transition-colors" aria-label="Follow us on Tumblr">
-              <FaTumblr className="w-4 h-4" />
             </a>
           </div>
         </div>
@@ -75,18 +67,18 @@ export default function Header() {
       )}>
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <a href="/" className="flex items-center space-x-2 pointer-events-auto">
+          <Link href="/" className="flex items-center space-x-2 pointer-events-auto">
             <div className="relative h-10 w-10 overflow-hidden rounded-full bg-white flex items-center justify-center">
               <span className="text-[#19273A] font-bold text-lg">GTR</span>
             </div>
-            <span className="hidden font-bold text-xl sm:inline-block text-[#C9A14A]">
+            <span className="font-editorial hidden text-2xl font-semibold tracking-tight sm:inline-block text-[#C9A14A]">
               Global Travel Report
             </span>
-          </a>
+          </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center space-x-8 text-sm font-medium pointer-events-auto">
-            <a
+            <Link
               href="/"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -96,9 +88,9 @@ export default function Header() {
               )}
             >
               Home
-            </a>
+            </Link>
 
-            <a
+            <Link
               href="/stories"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -108,9 +100,9 @@ export default function Header() {
               )}
             >
               Stories
-            </a>
+            </Link>
 
-            <a
+            <Link
               href="/destinations"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -120,8 +112,8 @@ export default function Header() {
               )}
             >
               Destinations
-            </a>
-            <a
+            </Link>
+            <Link
               href="/categories"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -131,8 +123,8 @@ export default function Header() {
               )}
             >
               Categories
-            </a>
-            <a
+            </Link>
+            <Link
               href="/offers"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -142,9 +134,9 @@ export default function Header() {
               )}
             >
               Travel Offers
-            </a>
+            </Link>
 
-            <a
+            <Link
               href="/archive"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -154,9 +146,9 @@ export default function Header() {
               )}
             >
               Archive
-            </a>
+            </Link>
 
-            <a
+            <Link
               href="/about"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -166,8 +158,8 @@ export default function Header() {
               )}
             >
               About
-            </a>
-            <a
+            </Link>
+            <Link
               href="/contact"
               className={cn(
                 'transition-colors hover:text-[#C9A14A] relative py-2 pointer-events-auto',
@@ -177,17 +169,17 @@ export default function Header() {
               )}
             >
               Contact
-            </a>
+            </Link>
           </nav>
 
           {/* Search and Social */}
           <div className="flex items-center space-x-2">
-            <a href="/search" aria-label="Search" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-[#19273A]/50">
+            <Link href="/search" aria-label="Search" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-[#19273A]/50">
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 <span className="sr-only">Search</span>
-            </a>
+            </Link>
 
             <Button
               variant="ghost"
@@ -217,7 +209,7 @@ export default function Header() {
         <div id="mobile-navigation" className="lg:hidden border-t border-[#19273A]/30 bg-gradient-to-r from-[#19273A] to-[#2A3F5F] text-white">
           <div className="container py-4">
             <nav className="flex flex-col space-y-4">
-              <a
+              <Link
                 href="/"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -228,9 +220,9 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Home
-              </a>
+              </Link>
 
-              <a
+              <Link
                 href="/stories"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -241,9 +233,9 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Stories
-              </a>
+              </Link>
 
-              <a
+              <Link
                 href="/destinations"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -254,8 +246,8 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Destinations
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/categories"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -266,8 +258,8 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Categories
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/offers"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -278,9 +270,9 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Travel Offers
-              </a>
+              </Link>
 
-              <a
+              <Link
                 href="/archive"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -291,9 +283,9 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Archive
-              </a>
+              </Link>
 
-              <a
+              <Link
                 href="/about"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -304,8 +296,8 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 About
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/contact"
                 className={cn(
                   'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
@@ -316,7 +308,7 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Contact
-              </a>
+              </Link>
 
               {/* Mobile contact info */}
               <div className="mt-4 pt-4 border-t border-[#19273A]/30">
@@ -337,17 +329,8 @@ export default function Header() {
 
                 <div className="flex items-center space-x-6 mt-4">
                   <SocialLinks iconSize="w-5 h-5" className="text-white" />
-                  <a href="https://medium.com/@editorial_31000" target="_blank" rel="noopener noreferrer" className="text-white hover:text-[#C9A14A] transition-colors" aria-label="Follow us on Medium">
-                    <FaMedium className="w-5 h-5" />
-                  </a>
                   <a href="https://www.youtube.com/@GlobalTravelReport" target="_blank" rel="noopener noreferrer" className="text-white hover:text-[#C9A14A] transition-colors" aria-label="Follow us on YouTube">
                     <FaYoutube className="w-5 h-5" />
-                  </a>
-                  <a href="https://www.tiktok.com/@globaltravelreport" target="_blank" rel="noopener noreferrer" className="text-white hover:text-[#C9A14A] transition-colors" aria-label="Follow us on TikTok">
-                    <FaTiktok className="w-5 h-5" />
-                  </a>
-                  <a href="https://www.tumblr.com/blog/globaltravelreport" target="_blank" rel="noopener noreferrer" className="text-white hover:text-[#C9A14A] transition-colors" aria-label="Follow us on Tumblr">
-                    <FaTumblr className="w-5 h-5" />
                   </a>
                 </div>
               </div>

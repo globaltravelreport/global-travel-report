@@ -3,14 +3,21 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Story } from '@/types/Story';
+import type { StoryCardData } from '@/src/utils/storyCards';
 import { NewsletterSignup } from '@/src/components/ui/NewsletterSignup';
 import { getUniqueStoryImageMap } from '@/src/utils/storyImages';
 
-export default function StoriesIndexClient({ initialStories }: { initialStories: Story[] }) {
-  const [stories] = useState<Story[]>(initialStories);
+function pageWindow(current: number, total: number): number[] {
+  const pages: number[] = [];
+  const from = Math.max(1, Math.min(current - 2, total - 4));
+  for (let p = from; p <= Math.min(total, from + 4); p += 1) pages.push(p);
+  return pages;
+}
+
+export default function StoriesIndexClient({ initialStories }: { initialStories: StoryCardData[] }) {
+  const [stories] = useState<StoryCardData[]>(initialStories);
   const [currentPage, setCurrentPage] = useState(1);
-  const storiesPerPage = 9;
+  const storiesPerPage = 24;
 
   if (stories.length === 0) {
     return (
@@ -49,11 +56,12 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
 
   // Get hero stories (featured or editor's pick) - only real content
   const heroStories = stories
-    .filter(story => (story.editorsPick || story.featured) && story.content && story.content.length > 100)
+    .filter(story => story.editorsPick || story.featured)
     .slice(0, 2);
 
   // Get regular stories with pagination
-  const publishableStories = stories.filter(story => story.content && story.content.length > 100);
+  // List data no longer carries article bodies, so every listed story is shown.
+  const publishableStories = stories;
   const allRegularStories = publishableStories.filter(story => !story.editorsPick && !story.featured);
   const displayStories = allRegularStories.length > 0 ? allRegularStories : publishableStories;
   const totalPages = Math.ceil(displayStories.length / storiesPerPage);
@@ -219,7 +227,7 @@ export default function StoriesIndexClient({ initialStories }: { initialStories:
               </button>
 
               <div className="flex items-center space-x-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                {pageWindow(currentPage, totalPages).map((pageNum) => (
                   <button
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}

@@ -4,6 +4,7 @@ import { ClientSuspense } from "@/components/ui/ClientSuspense";
 export const metadata = {
   title: "Submit Your Story",
   description: "Share your travel experiences with the world",
+  alternates: { canonical: "/submit" },
 };
 
 function SubmitPageContent() {

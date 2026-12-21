@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import ArchiveClient from './ArchiveClient.tsx';
 import { getAllStories } from '@/src/utils/stories';
+import { toStoryCards } from '@/src/utils/storyCards';
 
 export const revalidate = 3600;
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
     siteName: 'Global Travel Report',
     images: [
       {
-        url: '/og/archive-1200x630.jpg',
+        url: '/og/home-1200x630.jpg',
         width: 1200,
         height: 630,
         alt: 'Story Archive - Global Travel Report',
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
     creator: '@globaltravelreport',
     title: 'Story Archive - Global Travel Report',
     description: 'Browse our complete collection of travel stories, destination guides, and insider tips. Discover inspiring content from the past year and beyond.',
-    images: ['/og/archive-1200x630.jpg'],
+    images: ['/og/home-1200x630.jpg'],
   },
   robots: {
     index: true,
@@ -52,5 +53,5 @@ export const metadata: Metadata = {
 export default async function ArchivePage() {
   // Load on the server so the archive (and its H1) is in the HTML for crawlers.
   const stories = await getAllStories();
-  return <ArchiveClient initialStories={stories} />;
+  return <ArchiveClient initialStories={toStoryCards(stories)} />;
 }

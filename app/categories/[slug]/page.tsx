@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { CATEGORIES, getCategoryBySlug, normalizeCategorySlug } from '@/src/config/categories';
 import { notFound } from 'next/navigation';
 import { getAllStories, getStoriesByCategory } from '@/src/utils/stories';
-import { Story } from '@/types/Story';
-import Image from 'next/image';
+import type { Story } from '@/types/Story';
 import InterlineSponsorPlacement from '@/src/components/sponsorship/InterlineSponsorPlacement';
 import { CategoryStructuredData } from '@/src/components/seo/CategoryStructuredData';
 import { categoryHasStories, filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
-import { getUniqueStoryImageMap } from '@/src/utils/storyImages';
+import CategoryStoriesClient from './CategoryStoriesClient';
+import { toStoryCards } from '@/src/utils/storyCards';
 
 export const revalidate = 3600;
 
@@ -21,7 +21,9 @@ type CategoryPageProps = {
 async function getCategoryStories(categorySlug: string): Promise<Story[]> {
   try {
     const allStories = await getAllStories();
-    const categoryResult = getStoriesByCategory(allStories, categorySlug, { page: 1, limit: 100 });
+    // Up to 500 stories per category (was capped at 100, which cut off Cruise and
+    // Destinations). The client component paginates them 24 at a time.
+    const categoryResult = getStoriesByCategory(allStories, categorySlug, { page: 1, limit: 500 });
     return categoryResult.data;
   } catch (_error) {
     console.error(_error);
@@ -134,38 +136,15 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   // Fetch stories for this category
   const categoryStories = await getCategoryStories(categoryData.slug);
 
-  // Separate recent and archived stories
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-  const recentStories = categoryStories.filter(story => {
+  const recentCount = categoryStories.filter(story => {
     const storyDate = new Date(story.publishedAt || '');
     return storyDate >= thirtyDaysAgo;
-  });
+  }).length;
 
-  const archivedStories = categoryStories.filter(story => {
-    const storyDate = new Date(story.publishedAt || '');
-    return storyDate < thirtyDaysAgo;
-  });
-
-  // Each story shown on this page gets its own photo.
-  const shownRecentStories = recentStories.slice(0, 6);
-  const shownArchivedStories = archivedStories.slice(0, 8);
-  const storyImages = getUniqueStoryImageMap([...shownRecentStories, ...shownArchivedStories]);
-
-  // Get unique countries and tags for filtering
-  const countries = Array.from(new Set(categoryStories.map(s => s.country).filter(Boolean))).sort();
-  const allTags = Array.from(new Set(categoryStories.flatMap(s => s.tags))).sort();
-
-  // Get travel styles from tags (family, luxury, budget, etc.)
-  const travelStyles = allTags.filter(tag =>
-    ['family', 'luxury', 'budget', 'solo', 'adventure', 'romantic', 'business', 'eco-friendly', 'accessible'].includes(tag.toLowerCase())
-  );
-
-  // Get featured/popular tags (excluding travel styles)
-  const popularTags = allTags
-    .filter(tag => !travelStyles.includes(tag))
-    .slice(0, 10);
+  // Slim card fields only, so the client payload stays small.
+  const storyCards = toStoryCards(categoryStories);
 
   return (
     <div className="bg-gradient-to-b from-gray-50 to-white">
@@ -225,90 +204,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             </p>
           )}
           <div className="mt-4 text-sm text-gray-500">
-            {categoryStories.length} stories • {recentStories.length} recent • {archivedStories.length} archived
+            {categoryStories.length} {categoryStories.length === 1 ? 'story' : 'stories'} • {recentCount} from the last 30 days
           </div>
         </div>
 
         <InterlineSponsorPlacement variant="compact" className="mb-10" />
-
-        {/* Filtering Section */}
-        {categoryStories.length > 6 && (
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Filter Stories</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Travel Styles Filter */}
-              {travelStyles.length > 0 && (
-                <div>
-                  <label htmlFor="travel-style-filter" className="block text-sm font-medium text-gray-700 mb-2">
-                    Travel Style
-                  </label>
-                  <div className="space-y-2" id="travel-style-filter">
-                    {travelStyles.slice(0, 5).map((style) => (
-                      <label key={style} className="flex items-center">
-                        <input
-                          type="checkbox"
-                          id={`travel-style-${style.toLowerCase().replace(/\s+/g, '-')}`}
-                          className="rounded border-gray-300 text-[#C9A14A] focus:ring-[#C9A14A]"
-                        />
-                        <span className="ml-2 text-sm text-gray-700 capitalize">{style}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Destinations Filter */}
-              {countries.length > 0 && (
-                <div>
-                  <label htmlFor="destinations-filter" className="block text-sm font-medium text-gray-700 mb-2">
-                    Destinations
-                  </label>
-                  <div className="space-y-2 max-h-32 overflow-y-auto" id="destinations-filter">
-                    {countries.slice(0, 6).map((country) => (
-                      <label key={country} className="flex items-center">
-                        <input
-                          type="checkbox"
-                          id={`destination-${country.toLowerCase().replace(/\s+/g, '-')}`}
-                          className="rounded border-gray-300 text-[#C9A14A] focus:ring-[#C9A14A]"
-                        />
-                        <span className="ml-2 text-sm text-gray-700">{country}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Tags Filter */}
-              {popularTags.length > 0 && (
-                <div>
-                  <label htmlFor="topics-filter" className="block text-sm font-medium text-gray-700 mb-2">
-                    Topics
-                  </label>
-                  <div className="space-y-2 max-h-32 overflow-y-auto" id="topics-filter">
-                    {popularTags.slice(0, 6).map((tag) => (
-                      <label key={tag} className="flex items-center">
-                        <input
-                          type="checkbox"
-                          id={`topic-${tag.toLowerCase().replace(/\s+/g, '-')}`}
-                          className="rounded border-gray-300 text-[#C9A14A] focus:ring-[#C9A14A]"
-                        />
-                        <span className="ml-2 text-sm text-gray-700 capitalize">{tag}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-4 pt-4 border-t border-gray-100">
-              <button
-                className="text-sm text-[#C9A14A] hover:text-[#B89038] font-medium"
-              >
-                Clear All Filters
-              </button>
-            </div>
-          </div>
-        )}
 
         {/* Parent Category Link (if this is a subcategory) */}
         {parentCategory && (
@@ -323,74 +223,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           </div>
         )}
 
-        {/* Recent Stories Section */}
-        {recentStories.length > 0 && (
-          <section className="mb-16">
-            <div className="flex justify-between items-center mb-8">
-              <h2 className="text-2xl font-bold text-gray-900">Recent {categoryData.name} Stories</h2>
-              <Link
-                href="/archive"
-                className="text-[#C9A14A] hover:text-[#B89038] font-medium"
-              >
-                View All Archive →
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-8">
-              {shownRecentStories.map((story) => (
-                <article key={story.id} className="group card hover:shadow-xl overflow-hidden">
-                  <Link href={`/stories/${story.slug}`}>
-                    <div className="relative h-48 overflow-hidden">
-                      <Image
-                        src={storyImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=800&h=600'}
-                        alt={story.title}
-                        fill
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-                      {/* Category Badge */}
-                      <div className="absolute top-3 left-3">
-                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-white/90 text-gray-800 backdrop-blur-sm">
-                          {story.category}
-                        </span>
-                      </div>
-
-                      {/* Featured Badge */}
-                      {story.featured && (
-                        <div className="absolute top-3 right-3">
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-[#19273A] text-white">
-                            Featured
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="p-6">
-                      <h3 className="text-xl font-bold text-gray-900 mb-3 group-hover:text-[#C9A14A] transition-colors duration-300 leading-tight">
-                        {story.title}
-                      </h3>
-                      <p className="text-gray-600 text-sm leading-relaxed mb-4 line-clamp-3">
-                        {story.excerpt}
-                      </p>
-                      <div className="flex items-center justify-between text-sm text-gray-500">
-                        {story.publishedAt && (
-                          <time dateTime={new Date(story.publishedAt).toISOString()}>
-                            {new Date(story.publishedAt).toLocaleDateString('en-AU', {
-                              month: 'short',
-                              day: 'numeric',
-                              year: 'numeric'
-                            })}
-                          </time>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
+        {/* Every story in this category, with working filters and pagination */}
+        <CategoryStoriesClient stories={storyCards} categoryName={categoryData.name} />
 
         {/* Subcategories (if this is a parent category) */}
         {subcategories.length > 0 && (
@@ -411,58 +245,6 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
               ))}
             </div>
           </div>
-        )}
-
-        {/* Archived Stories Section */}
-        {archivedStories.length > 0 && (
-          <section className="mb-16">
-            <div className="flex justify-between items-center mb-8">
-              <h2 className="text-2xl font-bold text-gray-900">Archived {categoryData.name} Stories</h2>
-              <Link
-                href="/archive"
-                className="text-[#C9A14A] hover:text-[#B89038] font-medium"
-              >
-                Browse Full Archive →
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-              {shownArchivedStories.map((story) => (
-                <article key={story.id} className="group card hover:shadow-lg overflow-hidden border border-gray-200">
-                  <Link href={`/stories/${story.slug}`}>
-                    <div className="relative h-32 overflow-hidden">
-                      <Image
-                        src={storyImages.get(story.id) || story.imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&q=80&w=400&h=300'}
-                        alt={story.title}
-                        fill
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-
-                      {/* Archived Badge */}
-                      <div className="absolute top-2 left-2">
-                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-600 text-white">
-                          Archived
-                        </span>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <h4 className="font-semibold text-gray-900 mb-2 line-clamp-2 text-sm">{story.title}</h4>
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <time dateTime={new Date(story.publishedAt).toISOString()}>
-                          {new Date(story.publishedAt).toLocaleDateString('en-AU', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric'
-                          })}
-                        </time>
-                      </div>
-                    </div>
-                  </Link>
-                </article>
-              ))}
-            </div>
-          </section>
         )}
 
         {/* Related Categories */}
@@ -503,7 +285,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
             </Link>
           </div>
           <p className="text-sm text-gray-500">
-            Recent stories: Last 30 days • Archive: Complete collection (12+ months)
+            
           </p>
         </div>
       </div>
