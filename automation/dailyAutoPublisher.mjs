@@ -18,7 +18,6 @@ import { UnsplashService } from '../src/services/unsplashService.ts';
 import { checkStoryDiversity } from '../src/utils/storyDiversity.ts';
 import {
   CATEGORY_KEYWORDS,
-  getCountryCopyContext,
   inferCategory,
   inferCountry
 } from '../src/utils/storyClassification.ts';
@@ -454,52 +453,6 @@ function splitSentences(text = '') {
     .filter((sentence) => wordCount(sentence) >= 8);
 }
 
-function extractTravelBrand(text = '') {
-  const normalized = stripHtml(text).toLowerCase();
-  const brands = [
-    ['royal caribbean', 'Royal Caribbean'],
-    ['princess cruises', 'Princess Cruises'],
-    ['norwegian cruise line', 'Norwegian Cruise Line'],
-    ['carnival cruise', 'Carnival Cruise Line'],
-    ['virgin voyages', 'Virgin Voyages'],
-    ['celebrity cruises', 'Celebrity Cruises'],
-    ['msc cruises', 'MSC Cruises'],
-    ['viking', 'Viking'],
-    ['qantas', 'Qantas'],
-    ['jetstar', 'Jetstar'],
-    ['virgin australia', 'Virgin Australia'],
-    ['emirates', 'Emirates'],
-    ['singapore airlines', 'Singapore Airlines'],
-    ['air new zealand', 'Air New Zealand'],
-    ['airbnb', 'Airbnb'],
-    ['marriott', 'Marriott'],
-    ['hilton', 'Hilton'],
-    ['accor', 'Accor'],
-    ['ihg', 'IHG']
-  ];
-
-  return brands.find(([needle]) => normalized.includes(needle))?.[1] || '';
-}
-
-function buildOriginalFallbackTitle(source, category) {
-  // Prefer a cleaned source headline — never the old "X Update for Travellers" formula.
-  const cleaned = stripHtml(source.title || '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\s*[|\-—:]\s*(Travel Weekly|TravelPulse|Cruise Industry News|Cruise Critic|Time Out|Travel \+ Leisure).*$/i, '')
-    .trim();
-
-  if (cleaned.length >= 24) {
-    return buildFallbackTitle(cleaned);
-  }
-
-  const country = inferCountry(source.content, source.title);
-  const brand = extractTravelBrand(source.title);
-  const categoryLabel = category === 'Air Travel' ? 'Airline' : category;
-  const subject = brand || (country !== 'Global' ? country : categoryLabel);
-  return buildFallbackTitle(`${subject}: ${cleaned || categoryLabel + ' news Australian travellers should note'}`);
-}
-
 function buildMetaExcerpt(text = '') {
   const base = stripHtml(text).replace(/\s+/g, ' ').trim();
   // Prefer source/lead text only — never pad with a shared sitewide blurb.
@@ -513,46 +466,6 @@ function buildMetaExcerpt(text = '') {
   }
 
   return excerpt;
-}
-
-function buildFallbackRewrite(source, reason = '') {
-  const category = normaliseCategory(source.category, inferCategory(source.content, source.title));
-  const country = inferCountry(source.content, source.title);
-  const title = buildOriginalFallbackTitle(source, category);
-  // Only name a country in the copy when the headline itself does. The stored
-  // country can come from a passing mention in the source and must not be
-  // written into the prose as if it were the subject ("Sydney hotel in Italy").
-  const { inTitle: countryInTitle, where } = getCountryCopyContext(country, title);
-  // Original bridging copy only — never paste verbatim source sentences (hasCopiedSentence / copyright).
-  const brand = extractTravelBrand(source.title);
-  const who = brand || (countryInTitle ? country : 'the operator');
-  const paragraphs = [
-    `${title.replace(/[.!?]$/, '')}${where} is the development Australian travellers are watching in ${category.toLowerCase()}. Early reporting points to key supplier moves and schedule notes rather than a finished timetable.`.trim(),
-    `Coverage so far centres on ${who}, with limited confirmed detail on dates, inventory and who is affected. Treat early notes as provisional until the operator booking path catches up.`.trim(),
-    `What matters for readers is who is affected and when any change applies — departure dates, inclusions, cabin categories, fare rules and conditions can shift quickly once inventory is loaded.`,
-    `Australian travellers should weigh timing, fare rules and change fees against their itinerary, especially on long-haul trips where small supplier shifts can cascade into connections, insurance cover and hotel nights.`,
-    `Compare the claim against the operator's own booking path, loyalty rules and any official travel-advice updates before paying deposits or changing non-refundable flights, cruises or hotel plans.`,
-    `For now, treat early headlines as a planning signal only and wait for confirmed operator wording before changing bookings or assuming a route, ship, fare or hotel night is locked in.`
-  ].map((paragraph) => paragraph.replace(/\s+/g, ' ').trim()).filter((paragraph) => wordCount(paragraph) >= 8);
-
-  const excerptSeed = `${title}${where}: planning note for Australian travellers as details firm up.`.replace(/\s+/g, ' ').trim();
-
-  return {
-    status: 'accepted',
-    title,
-    excerpt: buildMetaExcerpt(excerptSeed),
-    publishedAt: source.originalPublishedAt,
-    paragraphs: paragraphs.slice(0, 6),
-    content: paragraphs.slice(0, 6).join('\n\n'),
-    category,
-    country,
-    tags: extractTags(`${source.title} ${source.content} ${category}`),
-    imageQuery: countryInTitle ? `${country} ${category} travel news` : `${category} travel news`,
-    imageAltText: `${category} scene connected to ${title}`,
-    fallbackReason: reason,
-    fallback: true,
-    safeFallback: false
-  };
 }
 
 function shouldRepairFallbackStory(story) {
