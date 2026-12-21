@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { Inter } from 'next/font/google';
+import { Inter, Newsreader } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import { Toaster } from '../src/components/ui/toaster';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -18,6 +19,14 @@ import SWMount from './SWMount';
 import Script from 'next/script';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', preload: false });
+// Editorial serif for headlines and the masthead.
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-newsreader',
+  style: ['normal', 'italic'],
+});
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || 'https://www.globaltravelreport.com';
 
 export const viewport: Viewport = {
@@ -88,9 +97,8 @@ export const metadata: Metadata = {
     yahoo: process.env.YAHOO_VERIFICATION,
   },
   alternates: {
-    canonical: siteUrl,
     languages: {
-      'en-US': siteUrl,
+      'en-AU': siteUrl,
     },
   },
   category: 'travel',
@@ -104,13 +112,9 @@ export default function RootLayout({
   const baseUrl = siteUrl;
   const gaId = process.env.NEXT_PUBLIC_GA_ID || 'G-K8BJQ43XFT';
 
-  // Generate nonce for CSP
-  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-
   return (
-    <html lang="en-AU" className="scroll-smooth">
+    <html lang="en-AU" className={"scroll-smooth " + newsreader.variable}>
       <head>
-        <meta name="csp-nonce" content={nonce} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
@@ -249,6 +253,7 @@ export default function RootLayout({
             <WebVitalsTracker />
           </Suspense>
           <ClientLayoutWrapper />
+          <Analytics />
         </AccessibilityProvider>
       </body>
     </html>

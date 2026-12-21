@@ -4,14 +4,14 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { getAllStories, getStoriesByMonth } from '../../src/utils/stories.ts';
-import { Story } from '../../types/Story.ts';
+import type { StoryCardData } from '../../src/utils/storyCards';
 import { getUniqueStoryImageMap } from '../../src/utils/storyImages.ts';
 
 type DateRange = '7' | '30' | '180' | '365' | 'all';
 
-export default function ArchiveClient({ initialStories }: { initialStories?: Story[] }) {
-  const [stories, setStories] = useState<Story[]>(initialStories ?? []);
-  const [filteredStories, setFilteredStories] = useState<Story[]>(initialStories ?? []);
+export default function ArchiveClient({ initialStories }: { initialStories?: StoryCardData[] }) {
+  const [stories, setStories] = useState<StoryCardData[]>(initialStories ?? []);
+  const [filteredStories, setFilteredStories] = useState<StoryCardData[]>(initialStories ?? []);
   const [loading, setLoading] = useState(initialStories === undefined);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -20,7 +20,7 @@ export default function ArchiveClient({ initialStories }: { initialStories?: Sto
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'monthly'>('grid');
 
-  const storiesPerPage = 12;
+  const storiesPerPage = 24;
 
   useEffect(() => {
     if (initialStories !== undefined) {
@@ -31,7 +31,7 @@ export default function ArchiveClient({ initialStories }: { initialStories?: Sto
     const loadStories = async () => {
       try {
         setLoading(true);
-        const allStories = await getAllStories();
+        const allStories = (await getAllStories()) as unknown as StoryCardData[];
 
         // Validate that we got stories and they have the expected structure
         if (Array.isArray(allStories) && allStories.length > 0) {
@@ -90,7 +90,8 @@ export default function ArchiveClient({ initialStories }: { initialStories?: Sto
       filtered = filtered.filter(story =>
         (story.title && story.title.toLowerCase().includes(query)) ||
         (story.excerpt && story.excerpt.toLowerCase().includes(query)) ||
-        (story.content && story.content.toLowerCase().includes(query)) ||
+        (story.category && story.category.toLowerCase().includes(query)) ||
+        (story.country && story.country.toLowerCase().includes(query)) ||
         (story.tags && story.tags.some(tag => tag.toLowerCase().includes(query)))
       );
     }
@@ -282,13 +283,13 @@ export default function ArchiveClient({ initialStories }: { initialStories?: Sto
         {/* Monthly View */}
         {viewMode === 'monthly' && filteredStories.length > 0 && (
           <div className="space-y-8 mb-12">
-            {Object.entries(getStoriesByMonth(filteredStories)).map(([monthKey, monthStories]) => {
+            {Object.entries(getStoriesByMonth(filteredStories as never)).map(([monthKey, monthStories]) => {
               const [year, month] = monthKey.split('-');
               const monthName = new Date(parseInt(year), parseInt(month) - 1).toLocaleDateString('en-AU', {
                 year: 'numeric',
                 month: 'long'
               });
-              const stories = monthStories as Story[];
+              const stories = monthStories;
               const monthImages = getUniqueStoryImageMap(stories);
 
               return (

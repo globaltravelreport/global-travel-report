@@ -1,6 +1,7 @@
 import Hero from '../src/components/home/Hero';
 import { getFeaturedStory } from '../src/utils/featuredStory';
 import StoriesSection from '../src/components/home/StoriesSection';
+import CategoryRails from '../src/components/home/CategoryRails';
 import { AdSenseLeaderboard } from '../src/components/ads/AdSense';
 import { getAllStories, getHomepageStories, getRecentStoriesForHomepage } from '../src/utils/stories';
 import type { Metadata } from 'next';
@@ -76,6 +77,8 @@ function getHomepageStorySet(allStories: Story[]): Story[] {
 
 export default async function Home() {
   const recentStories = getHomepageStorySet(await getRecentStoriesForHomepage());
+  // Category rails draw from the full published list (card columns only, no article bodies).
+  const allStoriesForRails = await getAllStories();
   // Each story on the page gets its own photo (see storyImages.ts).
   const stories = assignUniqueStoryImages(
     recentStories.length > 0
@@ -114,6 +117,9 @@ export default async function Home() {
 
       {/* Stories Section */}
       {gridStories.length > 0 ? <StoriesSection initialStories={gridStories} /> : null}
+
+      {/* Magazine-style category rails */}
+      <CategoryRails stories={allStoriesForRails} excludeSlugs={stories.map((story) => story.slug)} />
 
       {/* Quick Links Section */}
       <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 sm:pb-24 lg:px-8">

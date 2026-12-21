@@ -270,6 +270,12 @@ const nextConfig = withBundleAnalyzer({
         permanent: true,
       },
       {
+        // The server sitemap duplicated /sitemap.xml; keep a single sitemap for crawlers.
+        source: '/server-sitemap.xml',
+        destination: '/sitemap.xml',
+        permanent: true,
+      },
+      {
         source: '/index',
         destination: '/',
         permanent: true,

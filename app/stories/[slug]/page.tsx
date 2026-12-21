@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Image from 'next/image';
 import { NewsletterSignup } from "@/components/ui/NewsletterSignup";
-import { AdSenseInArticle, AdSenseLeaderboard } from '@/components/ads/AdSense';
+import { AdSenseInArticle } from '@/components/ads/AdSense';
 import type { Metadata } from "next";
 import { format } from 'date-fns';
 import { getSafeDateString, validateDate } from '@/utils/date-utils';
@@ -9,8 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { ResponsiveImage } from "@/components/ui/ResponsiveImage";
 import DOMPurify from 'isomorphic-dompurify';
-import { RelatedStories } from "@/components/recommendations/RelatedStories";
-import { CategoryStories } from "@/components/recommendations/CategoryStories";
 import { getStoryBySlug } from "@/utils/stories";
 import { Toaster } from 'sonner';
 import { generateStoryMeta } from "@/utils/meta";
@@ -20,9 +18,7 @@ import { generateAllEnhancedSchemas } from "@/utils/enhancedSchemaGenerator";
 import { ContextualAffiliateRecommendations } from "@/components/affiliates/ContextualAffiliateRecommendations";
 import { generateFacebookMeta } from "@/utils/facebook-optimizer";
 import { getCategoryUrl } from '@/utils/url';
-import InterlineSponsorPlacement from "@/components/sponsorship/InterlineSponsorPlacement";
 
-import PopularTags from "@/src/components/ui/PopularTags";
 import { SupabaseStoryStore } from '@/src/services/supabaseStoryStore';
 
 // Define the params type for Next.js
@@ -163,12 +159,18 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
               slug: story.slug,
               category: story.category,
               country: story.country,
-            });
+            }, 6);
           }
         } catch (error) {
           // Related content is optional; never turn a readable article into an error shell.
           console.error('Related stories unavailable:', error);
         }
+
+    const plainText = (story.content || '').replace(/<[^>]+>/g, ' ');
+    const wordTotal = story.wordCount && story.wordCount > 0
+      ? story.wordCount
+      : plainText.split(/\s+/).filter(Boolean).length;
+    const readingMinutes = Math.max(1, Math.round(wordTotal / 220));
 
     // Construct the canonical URL for this story
     const storyUrl = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.globaltravelreport.com'}/stories/${story.slug}`;
@@ -217,7 +219,7 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
           id="breadcrumb-structured-data"
         />
 
-        <article className="max-w-4xl mx-auto px-4 py-8">
+        <article className="max-w-3xl mx-auto px-4 py-8 sm:px-6">
           <Toaster position="top-right" />
 
           {/* Add visual breadcrumb navigation */}
@@ -244,28 +246,22 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
               <Badge variant="outline">{story.country}</Badge>
             </div>
 
-            <h1 className="text-4xl font-bold mb-4">{story.title}</h1>
+            <h1 className="mb-5 text-4xl font-semibold leading-tight text-[#19273A] md:text-5xl">{story.title}</h1>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-muted-foreground mb-6">
-              <div className="mb-4 sm:mb-0">
-                <div className="flex flex-col space-y-1">
-                  <div>
-                    <span className="font-medium">By: </span>
-                    <span>{story.author || 'Global Travel Report Editorial Desk'}</span>
-                  </div>
-                  <div>
-                    <span className="font-medium">Published: </span>
-                    <span>{format(validateDate(story.date || story.publishedAt, true), 'd MMMM yyyy')}</span>
-                  </div>
-                  {story.updatedAt && new Date(story.updatedAt).getTime() !== new Date(story.publishedAt).getTime() && (
-                    <div>
-                      <span className="font-medium text-orange-600">Last updated: </span>
-                      <span className="text-orange-600">{format(validateDate(story.updatedAt, true), 'd MMMM yyyy')}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
+            <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-y border-gray-200 py-3 text-sm text-gray-600">
+              <span className="font-semibold text-[#19273A]">By {story.author || 'Global Travel Report Editorial Desk'}</span>
+              <span aria-hidden="true" className="text-gray-300">|</span>
+              <time dateTime={new Date(story.publishedAt || story.date || '').toISOString()}>
+                {format(validateDate(story.date || story.publishedAt, true), 'd MMMM yyyy')}
+              </time>
+              {story.updatedAt && story.publishedAt && new Date(story.updatedAt).getTime() - new Date(story.publishedAt).getTime() > 24 * 60 * 60 * 1000 && (
+                <>
+                  <span aria-hidden="true" className="text-gray-300">|</span>
+                  <span>Updated {format(validateDate(story.updatedAt, true), 'd MMMM yyyy')}</span>
+                </>
+              )}
+              <span aria-hidden="true" className="text-gray-300">|</span>
+              <span>{readingMinutes} min read</span>
             </div>
 
             {story.imageUrl && (
@@ -317,10 +313,8 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
             )}
           </header>
 
-          <div className="prose prose-lg max-w-none">
-            <p className="text-xl text-muted-foreground mb-8">{story.excerpt}</p>
-
-            <InterlineSponsorPlacement className="not-prose mb-8" />
+          <div className="story-prose max-w-none">
+            <p className="mb-8 font-editorial text-xl italic leading-relaxed text-gray-600 md:text-2xl">{story.excerpt}</p>
 
             <div
               dangerouslySetInnerHTML={{
@@ -334,22 +328,6 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
                 )
               }}
             />
-
-            {story.category === 'Cruise' ? (
-              <ContextualAffiliateRecommendations
-                story={story}
-                variant="banner"
-                title="Recommended Cruise Deals"
-              />
-            ) : (
-              <ContextualAffiliateRecommendations
-                story={story}
-                variant="inline"
-                title="Travel Recommendations"
-              />
-            )}
-
-
 
             <AdSenseInArticle />
           </div>
@@ -372,65 +350,52 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
             />
           </footer>
 
-          {story.country !== 'Australia' && story.country !== 'Global' && (
-            <div className="my-8 rounded-xl border border-[#C9A14A]/30 bg-[#F8F5EC] p-6">
-              <h3 className="text-xl font-bold mb-2">Travelling to {story.country}?</h3>
-              <p className="mb-4">
-                Review official travel advice, entry requirements and digital security before you go.
-              </p>
+          {/* One contextual partner recommendation at the end of the article */}
+          <div className="my-8 not-prose">
+            {story.category === 'Cruise' ? (
               <ContextualAffiliateRecommendations
-                story={{...story, tags: [...story.tags, 'Security', 'VPN']}}
+                story={story}
                 variant="banner"
-                title=""
-                limit={1}
+                title="Recommended Cruise Deals"
               />
-            </div>
-          )}
-
-          <div className="my-8">
-            <AdSenseLeaderboard />
+            ) : (
+              <ContextualAffiliateRecommendations
+                story={story}
+                variant="inline"
+                title="Travel Recommendations"
+              />
+            )}
           </div>
 
-          {/* Related and category stories with popular tags sidebar */}
-          <section className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="md:col-span-2 space-y-8">
-              <RelatedStories currentStory={story} limit={4} />
-              <CategoryStories category={story.category} excludeStoryId={story.id} limit={4} />
-            </div>
-
-            <aside aria-label="Popular tags and topics" className="order-first md:order-none">
-              <PopularTags className="md:sticky md:top-24" variant="default" showCounts={false} />
-            </aside>
-          </section>
-
-          {/* Recommended for You */}
+          {/* Related stories: one curated grid */}
           {relatedStories.length > 0 && (
-            <section className="mt-12 lg:mt-16">
-              <h2 className="text-2xl font-bold text-gray-900 mb-6">Recommended for You</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {relatedStories.map((rec) => (
+            <section className="mt-12 border-t border-gray-200 pt-10" aria-labelledby="related-stories-heading">
+              <h2 id="related-stories-heading" className="mb-6 text-2xl font-semibold text-[#19273A] md:text-3xl">Related Stories</h2>
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {relatedStories.slice(0, 6).map((rec) => (
                   <a
                     key={rec.slug}
-                    href={`/stories/${rec.slug}`}
-                    className="group block overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-md"
+                    href={'/stories/' + rec.slug}
+                    className="group block overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-md"
                   >
                     {rec.imageUrl && (
-                      <Image
-                        src={rec.imageUrl}
-                        alt={rec.imageAlt || rec.title}
-                        width={480}
-                        height={320}
-                        className="h-48 w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
+                      <div className="relative aspect-[16/10] w-full overflow-hidden bg-gray-100">
+                        <Image
+                          src={rec.imageUrl}
+                          alt={rec.imageAlt || rec.title}
+                          fill
+                          className="object-cover transition-transform duration-300 group-hover:scale-105"
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        />
+                      </div>
                     )}
                     <div className="p-4">
                       <span className="text-xs font-semibold uppercase tracking-wide text-[#8A6A20]">
                         {rec.category}
                       </span>
-                      <h3 className="mt-1 line-clamp-2 text-base font-semibold text-gray-900 group-hover:text-[#8A6A20]">
+                      <h3 className="mt-1 line-clamp-2 text-lg font-semibold leading-snug text-gray-900 group-hover:text-[#8A6A20]">
                         {rec.title}
                       </h3>
-                      <p className="mt-1 line-clamp-2 text-sm text-gray-500">{rec.excerpt}</p>
                     </div>
                   </a>
                 ))}

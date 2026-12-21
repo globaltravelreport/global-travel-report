@@ -36,6 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/terms-of-service',
     '/categories', // Add the main categories page
     '/destinations',
+    '/countries',
     '/offers',
   ].map((route) => ({
     url: `${baseUrl}${route}`,
