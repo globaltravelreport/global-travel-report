@@ -91,3 +91,57 @@ describe('copy helpers', () => {
     expect(getCountryCopyContext('Global', 'Anything')).toEqual({ inTitle: false, where: '' });
   });
 });
+
+describe('Dec 2026 publishing regression cases', () => {
+  it('classifies multi-destination listicles as Global instead of picking a single country', () => {
+    const title = "Travel Off Path's 'Do Not Visit List': 7 Destinations You Should Skip In 2027";
+    const body =
+      'Spain has seen overtourism protests in Barcelona and Mallorca. Italy is capping crowds in Venice. ' +
+      'Greece faces cruise congestion in Santorini. Japan is adding visitor taxes in Kyoto. ' +
+      'Barcelona and Spain are named again as examples.';
+    expect(inferCountry(body, title)).toBe('Global');
+  });
+
+  it('does not tag Holland America ship Nieuw Amsterdam at Half Moon Cay as Netherlands', () => {
+    const title = 'Rough Water Stops Tender Reaching Nieuw Amsterdam at Half Moon Cay';
+    const body =
+      'Holland America Line ship Nieuw Amsterdam could not tender guests ashore at Half Moon Cay in the Bahamas due to rough swells.';
+    expect(inferCountry(body, title)).toBe('Bahamas');
+  });
+
+  it('tags multi-country Stockholm-to-Norway sleeper train as Global', () => {
+    const title = "2 Arctic Countries, 1 Sleeper Train: The Direct Overnight Route From Stockholm To Norway's Fjords Is Back";
+    const body = 'The overnight rail service links Stockholm in Sweden directly with Norway and its western fjords.';
+    expect(inferCountry(body, title)).toBe('Global');
+  });
+
+  it('maps French Polynesia to French Polynesia rather than France', () => {
+    const title = 'Beyond Bora Bora: French Polynesia has nonstop flights';
+    const body = 'Tahiti and Bora Bora in French Polynesia are seeing stronger nonstop air capacity.';
+    expect(inferCountry(body, title)).toBe('French Polynesia');
+  });
+
+  it('classifies nonstop flights to passport-free paradise under Air Travel, not Travel Safety', () => {
+    const title = "4 U.S. Cities Just Got New Nonstop Flights To America's Top Passport-Free Tropical Paradise";
+    const body = 'Four U.S. cities now have direct nonstop flights to this passport-free tropical island.';
+    expect(inferCategory(body, title)).toBe('Air Travel');
+  });
+
+  it('classifies travel marketing ROI under Travel News, not Travel Deals', () => {
+    const title = 'Beyond the Last Click: Rethinking Travel Marketing ROI';
+    const body = 'Travel brands are measuring marketing budget and incremental value across digital campaigns.';
+    expect(inferCategory(body, title)).toBe('Travel News');
+  });
+
+  it('classifies climate investment under Sustainable Travel', () => {
+    const title = 'Intrepid tops $1M in 2026 climate investment with 8 projects';
+    const body = 'The operator funded climate and conservation projects supporting emissions reduction across destinations.';
+    expect(inferCategory(body, title)).toBe('Sustainable Travel');
+  });
+
+  it('classifies Royal Caribbean dining policy changes under Cruise', () => {
+    const title = 'Royal Caribbean Cracks Down on Dining Cancellations';
+    const body = 'Royal Caribbean cruise guests on ships will face fees for late specialty dining cancellations.';
+    expect(inferCategory(body, title)).toBe('Cruise');
+  });
+});

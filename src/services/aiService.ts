@@ -236,11 +236,27 @@ async function generateWithCloudflare(
           ? data.error
           : response.statusText;
 
-      throw new Error(message);
+      throw new Error(`HTTP ${response.status}: ${message}`);
+    }
+
+    const rawContent =
+      data.content ??
+      data.response ??
+      data.result?.response ??
+      data.choices?.[0]?.message?.content ??
+      '';
+    const content = typeof rawContent === 'string'
+      ? rawContent
+      : rawContent && typeof rawContent === 'object'
+        ? JSON.stringify(rawContent)
+        : '';
+
+    if (!content.trim()) {
+      throw new Error('Cloudflare Workers AI returned empty content');
     }
 
     return {
-      content: typeof data.content === 'string' ? data.content : '',
+      content,
       provider: 'cloudflare',
       model: typeof data.model === 'string' ? data.model : model,
       usage: data.usage ? {
