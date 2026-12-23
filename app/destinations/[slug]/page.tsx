@@ -5,6 +5,7 @@ import { getAllStories } from '@/src/utils/stories';
 import { Story } from '@/types/Story';
 import { resolveDestination } from '@/src/utils/destinationRoutes';
 import type { Metadata } from 'next';
+import { toStoryCards } from '@/src/utils/storyCards';
 
 export const revalidate = 3600;
 
@@ -69,7 +70,7 @@ export default async function DestinationPage({ params }: { params: Promise<Dest
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {stories.map((story: Story) => (
+        {toStoryCards(stories).map((story) => (
           <StoryCard key={story.id} story={story} />
         ))}
       </div>

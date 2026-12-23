@@ -61,7 +61,8 @@ export async function GET(request: NextRequest) {
     }, {
       headers: {
         // Let Vercel's CDN serve repeat API reads instead of invoking the function each time.
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+        'Cache-Control': 'public, max-age=120',
+        'CDN-Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
       },
     });
   } catch (_error) {

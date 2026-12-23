@@ -4,6 +4,7 @@ import { getStoriesByCountry, getAllStories } from '@/src/utils/stories';
 import { Story } from '@/types/Story';
 import type { Metadata } from 'next';
 import { slugify } from '@/src/utils/url';
+import { toStoryCards } from '@/src/utils/storyCards';
 
 export const revalidate = 3600;
 
@@ -46,7 +47,7 @@ export default async function CountryPage({ params }: { params: Promise<CountryP
       <h1 className="text-4xl font-bold mb-8">Travel Stories from {country}</h1>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {stories.map((story: Story) => (
+        {toStoryCards(stories).map((story) => (
           <StoryCard key={story.id} story={story} />
         ))}
       </div>

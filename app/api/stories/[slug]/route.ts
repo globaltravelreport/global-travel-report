@@ -41,6 +41,11 @@ export async function GET(
     return NextResponse.json({
       success: true,
       story
+    }, {
+      headers: {
+        'Cache-Control': 'public, max-age=120',
+        'CDN-Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',
+      },
     });
   } catch (_error) {
     console.error(_error);

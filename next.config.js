@@ -154,7 +154,7 @@ const nextConfig = withBundleAnalyzer({
       {
         source: '/',
         headers: [
-          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=60, stale-while-revalidate=300' },
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
         ],
       },
       {
@@ -170,29 +170,53 @@ const nextConfig = withBundleAnalyzer({
         ],
       },
       {
-        source: '/stories/:path*',
+        source: '/stories',
         headers: [
-          { key: 'Cache-Control', value: 'public, s-maxage=60, stale-while-revalidate=300' },
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
         ],
       },
       {
-        source: '/categories/:path*',
+        source: '/categories',
         headers: [
-          { key: 'Cache-Control', value: 'public, s-maxage=60, stale-while-revalidate=300' },
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
         ],
       },
       {
-        source: '/countries/:path*',
+        source: '/countries',
         headers: [
-          { key: 'Cache-Control', value: 'public, s-maxage=60, stale-while-revalidate=300' },
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
         ],
       },
       {
         source: '/rss.xml',
         headers: [
-          { key: 'Cache-Control', value: 'public, s-maxage=60, stale-while-revalidate=300' },
+          { key: 'Cache-Control', value: 'public, max-age=3600, s-maxage=7200, stale-while-revalidate=86400' },
         ],
       },
+      // Prerendered listing pages that had no explicit CDN header (Next default max-age=0, must-revalidate).
+      ...['/archive', '/destinations'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400' },
+        ],
+      })),
+      // Dynamic route families render on demand (no generateStaticParams), so Next.js sends
+      // "private, no-store" and every hit reached the origin (Fast Origin Transfer).
+      // Vercel-CDN-Cache-Control has top priority at Vercel's CDN and caches these responses
+      // there at zero ISR write cost. Deployments start a fresh CDN cache; publish-triggered
+      // revalidation does not purge the CDN, so listings refresh within s-maxage.
+      {
+        source: '/stories/:slug',
+        headers: [
+          { key: 'Vercel-CDN-Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=604800' },
+        ],
+      },
+      ...['/categories/:slug', '/countries/:country', '/destinations/:slug'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Vercel-CDN-Cache-Control', value: 'public, s-maxage=3600, stale-while-revalidate=86400' },
+        ],
+      })),
       {
         source: '/(.*)',
         headers: [
