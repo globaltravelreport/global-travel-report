@@ -16,9 +16,15 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Only routes that refresh a Supabase session (see requiresAuthSession) run the proxy.
+  // Public pages and crawlers skip it, which removes proxy invocations and their
+  // incoming Fast Origin Transfer; their security headers come from next.config.js.
   matcher: [
-    '/api/:path*',
     '/admin/:path*',
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)',
+    '/login/:path*',
+    '/dashboard/:path*',
+    '/auth/:path*',
+    '/api/admin/:path*',
+    '/api/auth/:path*',
   ],
 };

@@ -9,11 +9,13 @@ import { getStoryUrl, getCategoryUrl, getCountryUrl } from '@/utils/url';
 import { cn } from '@/utils/cn';
 import { FreshnessIndicator } from '@/components/ui/FreshnessIndicator';
 import type { Story } from '@/types/Story';
+import type { StoryCardData } from '@/src/utils/storyCards';
 import { validateAndCorrectImageData, getAlternativeImage } from '@/utils/imageManager';
 import { isImageUsedOnPage, markImageAsUsed, getUsedImagesOnPage, setupPageImageTracker } from '@/utils/pageImageTracker';
 
 interface StoryCardProps {
-  story: Story;
+  // Slim card data from toStoryCards() keeps listing payloads small.
+  story: Story | StoryCardData;
   className?: string;
 }
 
@@ -147,7 +149,7 @@ const StoryCardComponent = ({ story, className }: StoryCardProps) => {
   // Set the image source and photographer using our central image manager
   const [imageData] = React.useState(() => {
     // Use the validateAndCorrectImageData function to ensure consistency
-    const validatedData = validateAndCorrectImageData(story.imageUrl, story.photographer?.name);
+    const validatedData = validateAndCorrectImageData(story.imageUrl, ('photographer' in story ? story.photographer?.name : undefined));
 
     // Get all currently used images on the page
     const usedImages = getUsedImagesOnPage();
@@ -375,7 +377,7 @@ const StoryCardComponent = ({ story, className }: StoryCardProps) => {
             <div className="flex items-center gap-2 text-xs text-gray-500">
               <FreshnessIndicator
                 publishedDate={typeof story.publishedAt === 'string' ? story.publishedAt : story.publishedAt.toISOString()}
-                updatedDate={story.updatedAt ? (typeof story.updatedAt === 'string' ? story.updatedAt : story.updatedAt.toISOString()) : undefined}
+                updatedDate={'updatedAt' in story && story.updatedAt ? (typeof story.updatedAt === 'string' ? story.updatedAt : story.updatedAt.toISOString()) : undefined}
                 size="sm"
               />
 
