@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "if [ \"$VERCEL_ENV\" = \"preview\" ] && [ \"$VERCEL_GIT_COMMIT_REF\" = \"fix/cloudflare-ai-model-dec23\" ]; then GM14_PROBE=1 GM14_SOURCES=1,2 GM14_MODELS='@cf/ibm-granite/granite-4.0-h-micro,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/openai/gpt-oss-20b,@cf/meta/llama-4-scout-17b-16e-instruct,@cf/zai-org/glm-4.7-flash' node scripts/gm14/harness.ts || true; fi && next build --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "security-audit": "node scripts/security-audit.js",

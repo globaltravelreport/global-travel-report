@@ -197,6 +197,57 @@ async function generateWithGoogle(
   }
 }
 
+
+/**
+ * Current default Cloudflare Workers AI model. The previous default,
+ * @cf/meta/llama-3.2-3b-instruct, was deprecated by Cloudflare on 2026-11-20.
+ */
+export const DEFAULT_CLOUDFLARE_AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+
+/**
+ * Normalises the Cloudflare Worker proxy payload into plain model text.
+ *
+ * Newer Workers AI models are served through Cloudflare's OpenAI-compatible
+ * chat endpoint, and the proxy returns that whole chat completion (serialised
+ * as JSON) in `content`. Without unwrapping it, the publisher sees the envelope
+ * instead of the article JSON and rejects every rewrite.
+ */
+export function unwrapCloudflareContent(rawContent: unknown): string {
+  const fromCompletion = (value: unknown): string | null => {
+    if (!value || typeof value !== 'object') return null;
+    const choices = (value as { choices?: unknown }).choices;
+    if (!Array.isArray(choices) || choices.length === 0) return null;
+    const message = (choices[0] as { message?: { content?: unknown } })?.message;
+    const inner = message?.content;
+    if (typeof inner === 'string') return inner;
+    if (Array.isArray(inner)) {
+      return inner
+        .map((part) => (typeof part === 'string' ? part : typeof (part as { text?: unknown })?.text === 'string' ? (part as { text: string }).text : ''))
+        .join('');
+    }
+    return '';
+  };
+
+  const direct = fromCompletion(rawContent);
+  if (direct !== null) return direct;
+
+  if (typeof rawContent === 'string') {
+    const trimmed = rawContent.trim();
+    if (trimmed.startsWith('{') && trimmed.includes('"choices"')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        const inner = fromCompletion(parsed);
+        if (inner !== null) return inner;
+      } catch {
+        // Not a serialised chat completion; fall through to the raw text.
+      }
+    }
+    return rawContent;
+  }
+
+  return rawContent && typeof rawContent === 'object' ? JSON.stringify(rawContent) : '';
+}
+
 /**
  * Generate content using the Cloudflare Workers AI proxy
  */
@@ -206,7 +257,7 @@ async function generateWithCloudflare(
 ): Promise<AIResponse> {
   validateAPIKeys('cloudflare');
 
-  const model = config.model || process.env.CLOUDFLARE_AI_MODEL || '@cf/meta/llama-3.2-3b-instruct';
+  const model = config.model || process.env.CLOUDFLARE_AI_MODEL || DEFAULT_CLOUDFLARE_AI_MODEL;
   const workerUrl = process.env.CLOUDFLARE_AI_WORKER_URL!;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Number.parseInt(process.env.AI_REQUEST_TIMEOUT_MS || '18000', 10));
@@ -245,11 +296,7 @@ async function generateWithCloudflare(
       data.result?.response ??
       data.choices?.[0]?.message?.content ??
       '';
-    const content = typeof rawContent === 'string'
-      ? rawContent
-      : rawContent && typeof rawContent === 'object'
-        ? JSON.stringify(rawContent)
-        : '';
+    const content = unwrapCloudflareContent(rawContent);
 
     if (!content.trim()) {
       throw new Error('Cloudflare Workers AI returned empty content');
@@ -313,7 +360,7 @@ export function getAvailableModels(): string[] {
     return ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
   } else if (provider === 'cloudflare') {
     return [
-      '@cf/meta/llama-3.2-3b-instruct',
+      DEFAULT_CLOUDFLARE_AI_MODEL,
       '@cf/openai/gpt-oss-120b',
       '@cf/meta/llama-3-8b-instruct',
     ];
