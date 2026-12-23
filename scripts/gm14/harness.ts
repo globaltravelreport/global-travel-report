@@ -78,7 +78,7 @@ for (const model of models) {
             const c2: any = extractJson(String(info.inner || ''));
             const p2 = Array.isArray(c2.paragraphs) ? c2.paragraphs.map(stripHtml).filter(Boolean) : [];
             const ct = buildFallbackTitle(stripHtml(String(c2.title || '')), 110);
-            sim = { status: c2.status, reason: c2.reason, title: ct, titleLen: ct.length, dangling: hasTruncatedOrDanglingTitle(ct), excerptLen: String(c2.excerpt || '').length, excerpt: c2.excerpt, paragraphs: p2.length, words: p2.join(' ').split(/\s+/).filter(Boolean).length, category: c2.category, country: c2.country, gate: isThinOrFormulaCopy({ title: ct, excerpt: stripHtml(String(c2.excerpt || '')), content: p2.join('\n\n') }), generic: findGenericAiPhrases([ct, c2.excerpt, p2.join(' ')].join('\n')), body: p2.join('\n\n').slice(0, 700) };
+            sim = { status: c2.status, reason: c2.reason, title: ct, titleLen: ct.length, dangling: hasTruncatedOrDanglingTitle(ct), excerptLen: String(c2.excerpt || '').length, excerpt: c2.excerpt, paragraphs: p2.length, words: p2.join(' ').split(/\s+/).filter(Boolean).length, category: c2.category, country: c2.country, gate: isThinOrFormulaCopy({ title: ct, excerpt: stripHtml(String(c2.excerpt || '')), content: p2.join('\n\n') }), generic: findGenericAiPhrases([ct, c2.excerpt, p2.join(' ')].join('\n')), body: p2.join('\n\n') };
           } catch (e: any) { sim = { parseError: e.message, innerHead: String(info.inner || '').slice(0, 300) }; }
         }
         let candidate: any;
@@ -111,6 +111,8 @@ for (const model of models) {
         if (/HTTP 5\d\d|deprecated|Unauthorized|401/.test(previousError)) break;
       }
     }
-    console.log('RESULT', JSON.stringify(outcome));
+    const full = JSON.stringify(outcome);
+    const id = `${model.split('/').pop()}#${pick.indexOf(s)}`;
+    for (let k = 0; k < full.length; k += 700) console.log(`CHUNK ${id} ${String(k / 700).padStart(3, '0')} ${full.slice(k, k + 700)}`);
   }
 }
