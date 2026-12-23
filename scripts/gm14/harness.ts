@@ -18,6 +18,12 @@ if (!process.env.CLOUDFLARE_AI_WORKER_TOKEN && process.env.GM14_ENV_FILE) {
   }
 }
 process.env.AI_PROVIDER = 'cloudflare';
+const RAW: string[] = [];
+const origFetch = globalThis.fetch;
+globalThis.fetch = (async (u: any, o: any) => { const res = await origFetch(u, o); if (String(u) === process.env.CLOUDFLARE_AI_WORKER_URL) { const t = await res.clone().text(); RAW.push(t); } return res; }) as any;
+function unwrapInfo(raw: string) {
+  try { const j = JSON.parse(raw); const c = j?.content; if (typeof c === 'string' && /^\s*\{\s*"(id|object|choices)"/.test(c)) { const inner = JSON.parse(c); const m = inner?.choices?.[0]?.message; return { wrapped: true, inner: m?.content ?? '', reasoningLen: (m?.reasoning || m?.reasoning_content || '').length, finish: inner?.choices?.[0]?.finish_reason, neurons: j?.usage?.neurons, ptok: j?.usage?.prompt_tokens, ctok: j?.usage?.completion_tokens }; } return { wrapped: false, inner: typeof c === 'string' ? c : JSON.stringify(c), neurons: j?.usage?.neurons }; } catch (e) { return { wrapped: 'unparsable', inner: raw }; }
+}
 
 const pub = fs.readFileSync(new URL('../../automation/dailyAutoPublisher.mjs', import.meta.url), 'utf8');
 const start = pub.indexOf('function buildRewritePrompt(');
@@ -60,15 +66,27 @@ for (const model of models) {
     let outcome: any = { model, source: s.title, attempts: [] as any[] };
     for (let attempt = 0; attempt < 3; attempt++) {
       const t0 = Date.now();
+      const rawBefore = RAW.length;
       try {
         const response = await generateStoryContent(buildRewritePrompt(source, previousError), { temperature: attempt === 0 ? 0.35 : 0.25, maxTokens: 1400 });
         const ms = Date.now() - t0;
+        const infos = RAW.slice(rawBefore).map(unwrapInfo);
+        const info: any = infos[infos.length - 1] || {};
+        let sim: any = null;
+        if (info.wrapped === true) {
+          try {
+            const c2: any = extractJson(String(info.inner || ''));
+            const p2 = Array.isArray(c2.paragraphs) ? c2.paragraphs.map(stripHtml).filter(Boolean) : [];
+            const ct = buildFallbackTitle(stripHtml(String(c2.title || '')), 110);
+            sim = { status: c2.status, reason: c2.reason, title: ct, titleLen: ct.length, dangling: hasTruncatedOrDanglingTitle(ct), excerptLen: String(c2.excerpt || '').length, excerpt: c2.excerpt, paragraphs: p2.length, words: p2.join(' ').split(/\s+/).filter(Boolean).length, category: c2.category, country: c2.country, gate: isThinOrFormulaCopy({ title: ct, excerpt: stripHtml(String(c2.excerpt || '')), content: p2.join('\n\n') }), generic: findGenericAiPhrases([ct, c2.excerpt, p2.join(' ')].join('\n')), body: p2.join('\n\n').slice(0, 700) };
+          } catch (e: any) { sim = { parseError: e.message, innerHead: String(info.inner || '').slice(0, 300) }; }
+        }
         let candidate: any;
         try { candidate = extractJson(response.content); } catch (e: any) {
-          outcome.attempts.push({ attempt: attempt + 1, ms, httpOk: true, json: false, err: e.message, raw: response.content.slice(0, 200), usedModel: response.model });
+          outcome.attempts.push({ wrapped: info.wrapped, finish: info.finish, neurons: info.neurons, ptok: info.ptok, ctok: info.ctok, innerHead: String(info.inner||'').slice(0,160), attempt: attempt + 1, ms, httpOk: true, json: false, err: e.message, raw: response.content.slice(0, 200), usedModel: response.model, sim });
           previousError = 'Response was not valid JSON. Return only the JSON object.'; continue;
         }
-        if (candidate.status !== 'accepted') { outcome.attempts.push({ attempt: attempt + 1, ms, json: true, rejectedByModel: candidate.reason || true }); previousError = 'You returned rejected. This source is eligible; rewrite it as accepted JSON unless it is unrelated to travel.'; continue; }
+        if (candidate.status !== 'accepted') { outcome.attempts.push({ attempt: attempt + 1, ms, json: true, rejectedByModel: candidate.reason || true, sim, candKeys: Object.keys(candidate).slice(0,6), wrapped: info.wrapped, finish: info.finish, neurons: info.neurons, ptok: info.ptok, ctok: info.ctok, innerHead: String(info.inner||'').slice(0,300) }); previousError = 'You returned rejected. This source is eligible; rewrite it as accepted JSON unless it is unrelated to travel.'; continue; }
         const paras = Array.isArray(candidate.paragraphs) ? candidate.paragraphs.map(stripHtml).filter(Boolean) : [];
         if (!candidate.title || !candidate.excerpt || paras.length < 3) { outcome.attempts.push({ attempt: attempt + 1, ms, json: true, incomplete: true }); previousError = 'Response was missing title, excerpt, or at least 3 paragraphs. Return complete JSON.'; continue; }
         const formulaReason = isThinOrFormulaCopy({ title: String(candidate.title), excerpt: String(candidate.excerpt), content: paras.join('\n') });
@@ -76,7 +94,7 @@ for (const model of models) {
         const cleanTitle = buildFallbackTitle(stripHtml(candidate.title), 110);
         const outgoing = { title: cleanTitle, excerpt: stripHtml(candidate.excerpt), content: paras.join('\n\n') };
         const voiceFail = isThinOrFormulaCopy(outgoing);
-        outcome.attempts.push({ attempt: attempt + 1, ms, httpOk: true, json: true, usedModel: response.model, usage: response.usage || null });
+        outcome.attempts.push({ attempt: attempt + 1, ms, httpOk: true, json: true, usedModel: response.model, wrapped: info.wrapped, finish: info.finish, neurons: info.neurons, ptok: info.ptok, ctok: info.ctok, sim });
         outcome.final = {
           pass: !voiceFail, voiceFail,
           title: cleanTitle, titleLen: cleanTitle.length, dangling: hasTruncatedOrDanglingTitle(cleanTitle),
