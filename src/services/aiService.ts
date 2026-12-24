@@ -52,6 +52,7 @@ export interface AIConfig {
   model?: string;
   temperature?: number;
   maxTokens?: number;
+  timeoutMs?: number;
 }
 
 // Default configuration
@@ -260,7 +261,11 @@ async function generateWithCloudflare(
   const model = config.model || process.env.CLOUDFLARE_AI_MODEL || DEFAULT_CLOUDFLARE_AI_MODEL;
   const workerUrl = process.env.CLOUDFLARE_AI_WORKER_URL!;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), Number.parseInt(process.env.AI_REQUEST_TIMEOUT_MS || '18000', 10));
+  const configuredTimeoutMs = Number.parseInt(process.env.AI_REQUEST_TIMEOUT_MS || '18000', 10);
+  const effectiveTimeoutMs = typeof config.timeoutMs === 'number' && Number.isFinite(config.timeoutMs) && config.timeoutMs > 0
+    ? Math.min(configuredTimeoutMs, Math.max(1000, Math.floor(config.timeoutMs)))
+    : configuredTimeoutMs;
+  const timeout = setTimeout(() => controller.abort(), effectiveTimeoutMs);
 
   try {
     const response = await fetch(workerUrl, {
