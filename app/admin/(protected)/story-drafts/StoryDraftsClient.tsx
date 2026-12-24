@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import type { StoryDraft, StoryGenerationJob, StoryPipelineRun } from '@/src/services/supabaseStoryStore';
+import { classifyPipelineRunOutcome } from '@/src/utils/publishingHealth';
 
 type StoryDraftsClientProps = {
   initialDrafts: StoryDraft[];
@@ -293,7 +294,12 @@ export function StoryDraftsClient({
                     {run.feeds_checked} feeds, {run.candidates_found} candidates
                   </div>
                 </div>
-                <Badge variant={run.success ? 'default' : 'destructive'}>{run.success ? 'Success' : 'Attention'}</Badge>
+                {(() => {
+                  const outcome = classifyPipelineRunOutcome(run);
+                  const variant = outcome === 'success' ? 'default' : outcome === 'partial' ? 'secondary' : 'destructive';
+                  const label = outcome === 'success' ? 'Success' : outcome === 'partial' ? 'Partial' : 'Failed';
+                  return <Badge variant={variant}>{label}</Badge>;
+                })()}
               </div>
             ))}
           </CardContent>
