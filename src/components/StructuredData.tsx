@@ -7,7 +7,7 @@
 
 import React from 'react';
 import Script from 'next/script';
-import DOMPurify from 'isomorphic-dompurify';
+import { serializeJsonLd } from '@/utils/sanitize';
 
 interface StructuredDataProps {
   slug?: string;
@@ -29,7 +29,7 @@ export function StructuredData({ slug, data, type }: StructuredDataProps) {
         id={`structured-data-${type || 'custom'}`}
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: DOMPurify.sanitize(JSON.stringify(data)),
+          __html: serializeJsonLd(data),
         }}
       />
     );
