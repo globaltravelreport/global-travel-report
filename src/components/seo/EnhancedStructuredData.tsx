@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
-import DOMPurify from 'isomorphic-dompurify';
+import { serializeJsonLd } from '@/utils/sanitize';
 
 interface StructuredDataProps {
   data: Record<string, any>;
@@ -15,7 +15,7 @@ interface StructuredDataProps {
  */
 export function EnhancedStructuredData({ data, id = 'structured-data' }: StructuredDataProps) {
   // Sanitize the data to prevent XSS attacks
-  const sanitizedData = DOMPurify.sanitize(JSON.stringify(data));
+  const sanitizedData = serializeJsonLd(data);
   
   return (
     <script

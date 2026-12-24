@@ -211,7 +211,9 @@ function scanCodeForPatterns() {
         if (description === 'Use of dangerouslySetInnerHTML') {
           return line.includes('application/ld+json') ||
             line.includes('JSON.stringify') ||
-            line.includes('DOMPurify.sanitize');
+            line.includes('DOMPurify.sanitize') ||
+            line.includes('sanitizeStoryHtml') ||
+            line.includes('serializeJsonLd');
         }
 
         return false;
@@ -223,7 +225,9 @@ function scanCodeForPatterns() {
         const context = lines.slice(start, end + 1).join('\n');
         return context.includes('application/ld+json') ||
           context.includes('JSON.stringify') ||
-          context.includes('DOMPurify.sanitize');
+          context.includes('DOMPurify.sanitize') ||
+          context.includes('sanitizeStoryHtml') ||
+          context.includes('serializeJsonLd');
       }
 
       // Check for insecure patterns
