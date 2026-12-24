@@ -8,7 +8,7 @@ import { getSafeDateString, validateDate } from '@/utils/date-utils';
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { ResponsiveImage } from "@/components/ui/ResponsiveImage";
-import DOMPurify from 'isomorphic-dompurify';
+import { sanitizeStoryHtml } from '@/utils/sanitize';
 import { getStoryBySlug } from "@/utils/stories";
 import { Toaster } from 'sonner';
 import { generateStoryMeta } from "@/utils/meta";
@@ -318,7 +318,7 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
 
             <div
               dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(
+                __html: sanitizeStoryHtml(
                   story.content
                     .replace(/^\s*\|-\s*\n/m, '')
                     .replace(/^Content:\s*/i, '')

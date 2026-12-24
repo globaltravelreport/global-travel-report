@@ -4,7 +4,7 @@ export const runtime = 'nodejs';
 import { CreateUserSubmissionData, UserSubmission } from '@/types/UserSubmission';
 import { sendSubmissionNotification } from '@/services/brevoService';
 // import { requireEditor } from '@/src/middleware/admin-auth'; // Unused import
-import DOMPurify from 'isomorphic-dompurify';
+import { sanitizePlainText, sanitizeStoryHtml } from '@/utils/sanitize';
 import { isAuthorizationResponse, requireRole } from '@/lib/admin-auth';
 import { rateLimit } from '@/utils/rate-limit';
 import { verifyRecaptcha } from '@/utils/recaptcha';
@@ -143,13 +143,13 @@ export async function POST(request: NextRequest) {
 
     // Sanitize user input to prevent XSS
     const sanitizedData: CreateUserSubmissionData = {
-      name: DOMPurify.sanitize(name).trim(),
-      email: DOMPurify.sanitize(email).toLowerCase().trim(),
-      title: DOMPurify.sanitize(title).trim(),
-      content: DOMPurify.sanitize(content).trim(),
-      category: DOMPurify.sanitize(category).trim(),
-      country: DOMPurify.sanitize(country).trim(),
-      tags: tags.split(',').map((tag: string) => DOMPurify.sanitize(tag).trim()).filter(Boolean)
+      name: sanitizePlainText(name).trim(),
+      email: sanitizePlainText(email).toLowerCase().trim(),
+      title: sanitizePlainText(title).trim(),
+      content: sanitizeStoryHtml(content).trim(),
+      category: sanitizePlainText(category).trim(),
+      country: sanitizePlainText(country).trim(),
+      tags: tags.split(',').map((tag: string) => sanitizePlainText(tag).trim()).filter(Boolean)
     };
 
     // Validate sanitized content
