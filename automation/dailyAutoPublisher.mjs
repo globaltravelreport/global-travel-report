@@ -16,6 +16,8 @@ import { StoryDatabase } from '../src/services/storyDatabase.ts';
 import { SupabaseStoryStore } from '../src/services/supabaseStoryStore.ts';
 import { UnsplashService } from '../src/services/unsplashService.ts';
 import { checkStoryDiversity } from '../src/utils/storyDiversity.ts';
+import { computePipelineRunOutcome } from '../src/utils/publishingHealth.ts';
+import { runCandidateWaves } from '../src/utils/publisherWaves.ts';
 import {
   CATEGORY_KEYWORDS,
   inferCategory,
@@ -37,12 +39,12 @@ dotenv.config({ path: '.env.local' });
 const MAX_STORIES_PER_RUN = Math.max(1, Math.min(Number.parseInt(process.env.MAX_STORIES_PER_DAY || '5', 10), 5));
 const MIN_SOURCE_WORDS = Number.parseInt(process.env.MIN_RSS_SOURCE_WORDS || '120', 10);
 const MIN_REWRITTEN_WORDS = Number.parseInt(process.env.MIN_REWRITTEN_STORY_WORDS || '180', 10);
-const MAX_CANDIDATES_TO_REVIEW = Math.max(5, Math.min(Number.parseInt(process.env.MAX_RSS_CANDIDATES_TO_REVIEW || '10', 10), 10));
-const MAX_AI_REWRITE_ATTEMPTS = Math.min(Number.parseInt(process.env.MAX_AI_REWRITE_ATTEMPTS || '3', 10), 3);
+const MAX_CANDIDATES_TO_REVIEW = Math.max(5, Math.min(Number.parseInt(process.env.MAX_RSS_CANDIDATES_TO_REVIEW || '12', 10), 15));
+const MAX_AI_REWRITE_ATTEMPTS = Math.max(1, Math.min(Number.parseInt(process.env.MAX_AI_REWRITE_ATTEMPTS || '2', 10), 3));
+const PUBLISHER_CONCURRENCY = Math.max(1, Math.min(Number.parseInt(process.env.PUBLISHER_CONCURRENCY || '3', 10), 4));
 const MAX_PIPELINE_RUNTIME_MS = Math.min(Number.parseInt(process.env.MAX_STORY_PIPELINE_RUNTIME_MS || '55000', 10), 55000);
-const MIN_TIME_FOR_NEXT_CANDIDATE_MS = 5000;
-// Leave headroom for one AI rewrite + JSON parse before Hobby's hard 60s kill.
-const MIN_TIME_FOR_AI_REWRITE_MS = 12000;
+// Leave headroom for one AI rewrite + JSON parse + persist before Hobby's hard 60s kill.
+const MIN_TIME_FOR_AI_REWRITE_MS = Math.max(6000, Number.parseInt(process.env.MIN_TIME_FOR_AI_REWRITE_MS || '10000', 10));
 const ARTICLE_FETCH_TIMEOUT_MS = Number.parseInt(process.env.ARTICLE_FETCH_TIMEOUT_MS || '2500', 10);
 // Publishing is the default production behavior. Set this to "false" only
 // when deliberately switching the pipeline to draft-only review mode.
@@ -677,7 +679,8 @@ Hard rules:
 - Bad title examples to avoid: "Luxury Travel Update for Travellers: Inside Abercrombie Kent", "Australia Airline Update for Travellers: years How", "Greece Accommodation Update for Travellers: Wyndham Watching".
 - Good title examples: "Abercrombie & Kent adds Patagonia small-group departures", "Qantas tweaks Sydney–Tokyo schedule for peak season", "Wyndham expands Greece hotel pipeline".
 - Excerpt: one useful sentence, 140–155 characters, unique to THIS story — say what changed and for whom. Never reuse a shared blurb like "Practical context for travellers checking bookings…".
-- Paragraphs: 4 to 7 short paragraphs with varied openings and sentence rhythm. Do NOT follow a fixed template every time. Mix news-first, context-first, or detail-first openings across stories.
+- Length: write 240 to 340 words across 4 to 6 substantial paragraphs (never fewer than 220 words — articles under 200 words will be rejected). Use concrete facts, dates, routes, and context from the source; never pad with fluff or clichés.
+- Paragraphs: 4 to 6 substantial paragraphs with varied openings and sentence rhythm. Do NOT follow a fixed template every time. Mix news-first, context-first, or detail-first openings across stories.
 - Ban formula openings and clichés such as: "travellers are set to", "whether you are a seasoned traveller", "hidden gem", "must-visit", "paradise", "unforgettable experience", "in today's fast-paced world", "nestled in the heart of", "delve into", "game-changer", "seamless experience", "in conclusion".
 - Do not end with a generic wrap-up. Close with a concrete planning note, timing caveat, or booking implication when relevant. Do not tell readers to leave the site to "check the original source" or click through to another publication.
 - Prefer concrete nouns and verbs from the source over abstract praise.
@@ -692,7 +695,7 @@ Return this JSON shape:
   "title": "complete natural editorial headline (50-95 chars, never cut off)",
   "excerpt": "useful meta description between 140 and 155 characters",
   "publishedAt": "${source.originalPublishedAt || new Date().toISOString()}",
-  "paragraphs": ["4 to 7 short human-sounding paragraphs"],
+  "paragraphs": ["4 to 6 substantial human-sounding paragraphs totaling 240-340 words"],
   "category": "one exact category from the allowed list",
   "country": "best matching country or Global",
   "tags": ["5", "short", "tags"],
@@ -720,7 +723,8 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
   let previousError = '';
 
   for (let attempt = 0; attempt < MAX_AI_REWRITE_ATTEMPTS; attempt++) {
-    if (Date.now() + MIN_TIME_FOR_AI_REWRITE_MS > deadline) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < MIN_TIME_FOR_AI_REWRITE_MS) {
       console.warn(`[TIME BUDGET] Stopping AI rewrite for "${source.title}" before Vercel timeout (attempt ${attempt + 1}/${MAX_AI_REWRITE_ATTEMPTS})`);
       previousError = previousError || 'time-budget-exhausted before AI rewrite';
       break;
@@ -730,7 +734,8 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
       const response = await generateStoryContent(buildRewritePrompt(source, previousError), {
         // Moderate temperature: enough voice, low enough for reliable JSON from Workers AI.
         temperature: attempt === 0 ? 0.35 : 0.25,
-        maxTokens: 1400
+        maxTokens: 1400,
+        timeoutMs: Math.max(5000, remainingMs - 2000)
       });
 
       const candidate = extractJson(response.content);
@@ -746,6 +751,12 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
         : [];
       if (!candidate.title || !candidate.excerpt || candidateParagraphs.length < 3) {
         previousError = 'Response was missing title, excerpt, or at least 3 paragraphs. Return complete JSON.';
+        continue;
+      }
+
+      const candidateWords = wordCount(candidateParagraphs.join('\n\n'));
+      if (candidateWords < MIN_REWRITTEN_WORDS) {
+        previousError = `Response was too short (${candidateWords} words). Expand using concrete facts from the source to at least ${Math.max(MIN_REWRITTEN_WORDS + 40, 220)} words across 4 to 6 paragraphs.`;
         continue;
       }
 
@@ -1028,7 +1039,14 @@ function buildStory(source, rewrite, image) {
   };
 }
 
-async function processCandidate(source, recentStories, deadline = Date.now() + MAX_PIPELINE_RUNTIME_MS) {
+async function processCandidate(
+  source,
+  recentStories,
+  deadline = Date.now() + MAX_PIPELINE_RUNTIME_MS,
+  options = {}
+) {
+  const { persist = true } = options;
+
   if (await isDuplicate(source)) {
     return {
       status: 'duplicate',
@@ -1062,10 +1080,6 @@ async function processCandidate(source, recentStories, deadline = Date.now() + M
     };
   }
 
-  // Allow AI-failure fallbacks to auto-publish when they pass the voice/title gate below.
-  // Still reject thin/formula "Update for Travellers" / practical-context copy via isThinOrFormulaCopy.
-  // (Blanket fallback reject after PR 215 zeroed nightly publishes whenever the model failed.)
-
   const formulaReason = isThinOrFormulaCopy(rewrite);
   if (formulaReason) {
     return {
@@ -1077,28 +1091,38 @@ async function processCandidate(source, recentStories, deadline = Date.now() + M
     };
   }
 
-  const image = await findImage(rewrite.imageQuery, rewrite);
-  const built = buildStory(enrichedSource, rewrite, image);
-  if (!built.story) {
+  // Validate story quality/word-count BEFORE spending an Unsplash API call.
+  const preImageBuilt = buildStory(enrichedSource, rewrite, null);
+  if (!preImageBuilt.story) {
     return {
       status: 'rejected',
       title: rewrite.title || 'Untitled',
       sourceUrl: enrichedSource.sourceUrl,
       sourceWordCount,
-      reason: built.validationError || 'validation-failed'
+      reason: preImageBuilt.validationError || 'validation-failed'
     };
   }
 
-  const story = built.story;
+  const image = await findImage(rewrite.imageQuery, rewrite);
+  const story = {
+    ...preImageBuilt.story,
+    imageUrl: image?.imageUrl || '',
+    imageAlt: rewrite.imageAltText || image?.imageAlt || rewrite.title,
+    imageCredit: image?.imageCredit,
+    imageCreditUrl: image?.imageCreditUrl,
+    photographer: image?.photographer
+  };
 
-  if (AUTO_PUBLISH_STORIES) {
-    await db.addStory(story);
-  } else if (SupabaseStoryStore.isConfigured()) {
-    await SupabaseStoryStore.saveDraft(story);
+  if (persist) {
+    if (AUTO_PUBLISH_STORIES) {
+      await db.addStory(story);
+    } else if (SupabaseStoryStore.isConfigured()) {
+      await SupabaseStoryStore.saveDraft(story);
+    }
   }
 
   return {
-    status: AUTO_PUBLISH_STORIES ? 'published' : 'draft',
+    status: persist ? (AUTO_PUBLISH_STORIES ? 'published' : 'draft') : 'ready',
     story,
     sourceUrl: enrichedSource.sourceUrl,
     sourceWordCount
@@ -1111,9 +1135,11 @@ async function runDailyAutomation() {
   const deadline = Date.now() + MAX_PIPELINE_RUNTIME_MS;
   let feedUrls = uniqueFeedUrls(await getRuntimeFeedUrls());
   const startedAt = new Date().toISOString();
+  const mode = AUTO_PUBLISH_STORIES ? 'publish' : 'draft';
   const result = {
     success: false,
-    mode: AUTO_PUBLISH_STORIES ? 'publish' : 'draft',
+    outcome: 'failed',
+    mode,
     startedAt,
     finishedAt: null,
     feedsChecked: feedUrls.length,
@@ -1122,6 +1148,8 @@ async function runDailyAutomation() {
     eligibleCandidatesFound: 0,
     processed: [],
     summary: {
+      target: MAX_STORIES_PER_RUN,
+      outcome: 'failed',
       drafts: 0,
       published: 0,
       duplicates: 0,
@@ -1133,7 +1161,7 @@ async function runDailyAutomation() {
   };
 
   console.log('Starting Global Travel Report daily story pipeline');
-  console.log(`Mode: ${result.mode}`);
+  console.log(`Mode: ${result.mode} (target: ${MAX_STORIES_PER_RUN}, concurrency: ${PUBLISHER_CONCURRENCY})`);
 
   const repairedStories = await repairPublishedFallbackStories();
   if (repairedStories > 0) {
@@ -1174,50 +1202,32 @@ async function runDailyAutomation() {
   });
   const selected = selectDiverseCandidates(unseenCandidates, MAX_CANDIDATES_TO_REVIEW);
 
-  for (const source of selected) {
-    if (Date.now() + MIN_TIME_FOR_NEXT_CANDIDATE_MS > deadline) {
-      result.processed.push({
-        status: 'stopped',
-        reason: 'time-budget-exhausted',
-        message: 'Stopped before the next candidate so the Vercel function could finish cleanly.'
-      });
-      break;
-    }
-
-    try {
-      const processed = await processCandidate(source, recentStories, deadline);
-      result.processed.push(processed);
-      result.summary.reviewedCandidates++;
-
-      if (processed.status === 'draft') result.summary.drafts++;
-      if (processed.status === 'published') result.summary.published++;
-      if (processed.status === 'duplicate') result.summary.duplicates++;
-      if (processed.status === 'rejected') result.summary.rejected++;
-      if ((processed.sourceWordCount || 0) >= MIN_SOURCE_WORDS) result.eligibleCandidatesFound++;
-
-      if (processed.story) {
-        recentStories.push(processed.story);
+  const waveOutcome = await runCandidateWaves({
+    candidates: selected,
+    recentStories,
+    targetCount: MAX_STORIES_PER_RUN,
+    concurrency: PUBLISHER_CONCURRENCY,
+    deadline,
+    minTimeForAiRewriteMs: MIN_TIME_FOR_AI_REWRITE_MS,
+    minSourceWords: MIN_SOURCE_WORDS,
+    mode,
+    processOne: (source, stories, runDeadline) =>
+      processCandidate(source, stories, runDeadline, { persist: false }),
+    persistStory: async (story) => {
+      if (AUTO_PUBLISH_STORIES) {
+        await db.addStory(story);
+      } else if (SupabaseStoryStore.isConfigured()) {
+        await SupabaseStoryStore.saveDraft(story);
       }
-
-      if (result.summary.drafts + result.summary.published >= MAX_STORIES_PER_RUN) {
-        break;
-      }
-    } catch (error) {
-      result.summary.failed++;
-      result.summary.reviewedCandidates++;
-      result.processed.push({
-        status: 'failed',
-        title: source.title,
-        sourceUrl: source.sourceUrl,
-        error: error instanceof Error ? error.message : String(error)
-      });
     }
-  }
+  });
 
-  result.summary.eligibleCandidates = result.eligibleCandidatesFound;
-
+  result.processed = waveOutcome.processed;
+  result.summary = waveOutcome.summary;
+  result.eligibleCandidatesFound = waveOutcome.summary.eligibleCandidates;
+  result.outcome = waveOutcome.summary.outcome;
   result.finishedAt = new Date().toISOString();
-  result.success = result.summary.failed === 0;
+  result.success = result.outcome === 'success';
 
   if (SupabaseStoryStore.isConfigured()) {
     try {
@@ -1260,4 +1270,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     });
 }
 
-export { runDailyAutomation };
+export { runDailyAutomation, runCandidateWaves, buildRewritePrompt, buildStory, computePipelineRunOutcome };

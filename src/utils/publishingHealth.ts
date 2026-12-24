@@ -3,7 +3,8 @@ import type { StoryPipelineRun } from '@/src/services/supabaseStoryStore';
 export const DAILY_PUBLISHING_TARGET = 5;
 const SYDNEY_TIME_ZONE = 'Australia/Sydney';
 
-type PublishingHealthStatus = 'on_target' | 'in_progress' | 'at_risk' | 'behind' | 'unavailable';
+export type PublishingHealthStatus = 'on_target' | 'in_progress' | 'at_risk' | 'behind' | 'unavailable';
+export type PipelineRunOutcome = 'success' | 'partial' | 'failed';
 
 export type RejectReasonSample = {
   status: string;
@@ -15,9 +16,12 @@ export type LatestPipelineRunSummary = {
   started_at: string;
   finished_at?: string | null;
   success: boolean;
+  outcome: PipelineRunOutcome;
   feeds_checked: number;
   candidates_found: number;
   summary: {
+    target: number;
+    outcome: PipelineRunOutcome;
     published: number;
     rejected: number;
     drafts: number;
@@ -41,6 +45,7 @@ export type PublishingHealth = {
   dailyTarget: number;
   publishedStories: number;
   completedRuns: number;
+  partialRuns: number;
   failedRuns: number;
   lastRunAt: string | null;
   latestRun: LatestPipelineRunSummary | null;
@@ -73,6 +78,71 @@ function numberField(summary: Record<string, unknown>, key: string): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+function isPipelineRunOutcome(value: unknown): value is PipelineRunOutcome {
+  return value === 'success' || value === 'partial' || value === 'failed';
+}
+
+/**
+ * Classifies a pipeline run into 'success', 'partial', or 'failed'.
+ * - 'success': met the target with zero uncaught failures.
+ * - 'partial': produced at least 1 story/draft, but fell short of target or had failures.
+ * - 'failed': produced 0 stories/drafts.
+ */
+export function computePipelineRunOutcome(input: {
+  mode?: string;
+  published?: number;
+  drafts?: number;
+  failed?: number;
+  target?: number;
+}): PipelineRunOutcome {
+  const mode = input.mode === 'draft' ? 'draft' : 'publish';
+  const produced = mode === 'draft'
+    ? (typeof input.drafts === 'number' && Number.isFinite(input.drafts) ? input.drafts : 0)
+    : (typeof input.published === 'number' && Number.isFinite(input.published) ? input.published : 0);
+  const failed = typeof input.failed === 'number' && Number.isFinite(input.failed) ? input.failed : 0;
+  const target = typeof input.target === 'number' && Number.isFinite(input.target) && input.target > 0
+    ? input.target
+    : DAILY_PUBLISHING_TARGET;
+
+  if (produced <= 0) {
+    return 'failed';
+  }
+  if (produced >= target && failed === 0) {
+    return 'success';
+  }
+  return 'partial';
+}
+
+/**
+ * Classifies a stored StoryPipelineRun row, safely handling both new rows
+ * (which carry summary.outcome & summary.target) and legacy rows where
+ * success was falsely recorded as true on 0-publish or partial runs.
+ */
+export function classifyPipelineRunOutcome(
+  run: Pick<StoryPipelineRun, 'mode' | 'success' | 'summary'>
+): PipelineRunOutcome {
+  const summary = (run.summary || {}) as Record<string, unknown>;
+  if (isPipelineRunOutcome(summary.outcome)) {
+    return summary.outcome;
+  }
+
+  const target = numberField(summary, 'target') > 0
+    ? numberField(summary, 'target')
+    : DAILY_PUBLISHING_TARGET;
+  const outcome = computePipelineRunOutcome({
+    mode: run.mode,
+    published: numberField(summary, 'published'),
+    drafts: numberField(summary, 'drafts'),
+    failed: numberField(summary, 'failed'),
+    target
+  });
+
+  if (outcome === 'success' && !run.success) {
+    return 'partial';
+  }
+  return outcome;
+}
+
 function compactFeedFailures(feedFailures: unknown[]): LatestPipelineRunSummary['feedFailures'] {
   const reasons: string[] = [];
 
@@ -101,7 +171,6 @@ function compactFeedFailures(feedFailures: unknown[]): LatestPipelineRunSummary[
   };
 }
 
-
 function compactRejectDiagnostics(processed: unknown[]): {
   rejectReasonCounts: Record<string, number>;
   rejectSamples: RejectReasonSample[];
@@ -113,7 +182,7 @@ function compactRejectDiagnostics(processed: unknown[]): {
     if (!item || typeof item !== 'object') continue;
     const record = item as Record<string, unknown>;
     const status = typeof record.status === 'string' ? record.status : '';
-    if (status !== 'rejected') continue;
+    if (status !== 'rejected' && status !== 'stopped') continue;
 
     const reason = typeof record.reason === 'string' && record.reason.trim()
       ? record.reason.trim()
@@ -137,16 +206,22 @@ export function summariseLatestPipelineRun(
   }
 
   const summary = (run.summary || {}) as Record<string, unknown>;
-
+  const target = numberField(summary, 'target') > 0
+    ? numberField(summary, 'target')
+    : DAILY_PUBLISHING_TARGET;
+  const outcome = classifyPipelineRunOutcome(run);
   const rejectDiagnostics = compactRejectDiagnostics(Array.isArray(run.processed) ? run.processed : []);
 
   return {
     started_at: run.started_at,
     finished_at: run.finished_at ?? null,
-    success: Boolean(run.success),
+    success: outcome === 'success',
+    outcome,
     feeds_checked: run.feeds_checked,
     candidates_found: run.candidates_found,
     summary: {
+      target,
+      outcome,
       published: numberField(summary, 'published'),
       rejected: numberField(summary, 'rejected'),
       drafts: numberField(summary, 'drafts'),
@@ -167,7 +242,10 @@ export function getPublishingHealth(
   const date = localDateKey(now);
   const todaysRuns = runs.filter((run) => localDateKey(new Date(run.started_at)) === date);
   const publishedStories = todaysRuns.reduce((total, run) => total + publishedCount(run.summary), 0);
-  const failedRuns = todaysRuns.filter((run) => !run.success).length;
+  const todaysOutcomes = todaysRuns.map((run) => classifyPipelineRunOutcome(run));
+  const completedRuns = todaysOutcomes.filter((outcome) => outcome === 'success').length;
+  const partialRuns = todaysOutcomes.filter((outcome) => outcome === 'partial').length;
+  const failedRuns = todaysOutcomes.filter((outcome) => outcome === 'failed').length;
   const lastRunAt = todaysRuns[0]?.started_at || null;
 
   let status: PublishingHealthStatus = 'in_progress';
@@ -175,7 +253,7 @@ export function getPublishingHealth(
     status = 'on_target';
   } else if (localHour(now) >= 23) {
     status = 'behind';
-  } else if (failedRuns > 1) {
+  } else if (failedRuns > 0 || partialRuns > 0) {
     status = 'at_risk';
   }
 
@@ -184,7 +262,8 @@ export function getPublishingHealth(
     date,
     dailyTarget: DAILY_PUBLISHING_TARGET,
     publishedStories,
-    completedRuns: todaysRuns.filter((run) => run.success).length,
+    completedRuns,
+    partialRuns,
     failedRuns,
     lastRunAt,
     // Prefer the absolute latest stored run (may be prior Sydney day) for ops diagnosis.
