@@ -134,3 +134,69 @@ describe('HTML & JSON-LD sanitization utilities', () => {
     });
   });
 });
+
+describe('QA hardening: backslash URL prefixes and target=_blank rel', () => {
+  it('rejects href/src values with slash-backslash, backslash-slash and double-backslash prefixes (browsers normalize backslash to slash)', () => {
+    const payloads = [
+      '<a href="/\\evil.example/path">x</a>',
+      '<a href="\\/evil.example/path">x</a>',
+      '<a href="\\\\evil.example/path">x</a>',
+      '<a href="//evil.example/path">x</a>',
+      '<a href="/\\/\\evil.example">x</a>',
+      '<a href="  /\\evil.example">x</a>',
+      '<a href="/&#92;evil.example">x</a>',
+      '<img src="/\\evil.example/pixel.png" alt="x" />',
+    ];
+    for (const payload of payloads) {
+      const story = sanitizeStoryHtml(payload);
+      expect(story).not.toContain('href=');
+      expect(story).not.toContain('src=');
+      const rss = sanitizeRssHtml(payload);
+      expect(rss).not.toContain('href=');
+      expect(rss).not.toContain('src=');
+    }
+  });
+
+  it('still allows ordinary relative paths, anchors, and absolute http(s) links', () => {
+    expect(sanitizeStoryHtml('<a href="/destinations/europe">x</a>')).toContain('href="/destinations/europe"');
+    expect(sanitizeStoryHtml('<a href="/stories/a\\b">x</a>')).toContain('href="/stories/a\\b"');
+    expect(sanitizeStoryHtml('<a href="#top">x</a>')).toContain('href="#top"');
+    expect(sanitizeStoryHtml('<a href="https://example.com/a">x</a>')).toContain('href="https://example.com/a"');
+  });
+
+  it('adds rel="noopener noreferrer" to <a target="_blank"> without rel', () => {
+    const out = sanitizeStoryHtml('<a href="https://example.com" target="_blank">x</a>');
+    expect(out).toContain('target="_blank"');
+    expect(out).toContain('rel="noopener noreferrer"');
+  });
+
+  it('forces noopener and noreferrer when rel is missing one or both, keeping other tokens', () => {
+    const opener = sanitizeStoryHtml('<a href="https://example.com" target="_blank" rel="opener">x</a>');
+    expect(opener).toMatch(/rel="[^"]*\bnoopener\b/);
+    expect(opener).toMatch(/rel="[^"]*\bnoreferrer\b/);
+
+    const nofollow = sanitizeStoryHtml('<a href="https://example.com" target="_BLANK" rel="nofollow">x</a>');
+    expect(nofollow).toContain('rel="nofollow noopener noreferrer"');
+
+    const onlyNoopener = sanitizeStoryHtml('<a href="https://example.com" target="_blank" rel="noopener">x</a>');
+    expect(onlyNoopener).toContain('rel="noopener noreferrer"');
+  });
+
+  it('does not duplicate noopener/noreferrer when already present', () => {
+    const out = sanitizeStoryHtml(
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>'
+    );
+    expect(out.match(/noopener/g)).toHaveLength(1);
+    expect(out.match(/noreferrer/g)).toHaveLength(1);
+  });
+
+  it('leaves links without target="_blank" unchanged', () => {
+    expect(sanitizeStoryHtml('<a href="/stories/a">x</a>')).toBe('<a href="/stories/a">x</a>');
+    expect(sanitizeStoryHtml('<a href="/stories/a" target="_self">x</a>')).not.toContain('rel=');
+  });
+
+  it('does not allow target in RSS output (RSS allowlist has no target attribute)', () => {
+    const out = sanitizeRssHtml('<a href="https://example.com" target="_blank">x</a>');
+    expect(out).not.toContain('target=');
+  });
+});

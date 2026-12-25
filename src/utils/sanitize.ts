@@ -31,6 +31,14 @@ function isSafeUrl(rawValue: string, attrName: 'href' | 'src'): boolean {
     return false;
   }
 
+  // Browsers normalize backslashes to forward slashes in URLs (WHATWG URL parser),
+  // so "/\evil.example", "\/evil.example" and "\\evil.example" all become
+  // protocol-relative "//evil.example". Reject any value whose first two
+  // characters are a slash or backslash pair.
+  if (normalized.length >= 2 && (normalized[0] === '/' || normalized[0] === '\\') && (normalized[1] === '/' || normalized[1] === '\\')) {
+    return false;
+  }
+
   // Allow relative paths (single leading slash, ./, ../) and hash anchors (href only)
   if (normalized.startsWith('/') && !normalized.startsWith('//')) {
     return true;
@@ -146,6 +154,55 @@ const RSS_ALLOW_LIST: IWhiteList = {
   figcaption: ['title', 'class'],
 };
 
+/**
+ * Reverse the HTML escaping that xss applies to attribute values so the raw
+ * value can be inspected.
+ */
+function decodeAttrEntities(value: string): string {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&#34;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+/**
+ * Ensure every <a target="_blank"> carries rel="noopener noreferrer" so the
+ * opened page cannot reach window.opener (reverse tabnabbing) and no referrer
+ * leaks. Other rel tokens (e.g. nofollow, sponsored) are preserved.
+ */
+function enforceNoopenerOnBlankTargets(html: string): string {
+  if (!html || !/<a\b/i.test(html)) {
+    return html;
+  }
+  return html.replace(/<a\b([^>]*)>/gi, (fullTag: string, attrs: string) => {
+    const targetMatch = /\starget\s*=\s*"([^"]*)"/i.exec(attrs);
+    if (!targetMatch || targetMatch[1].trim().toLowerCase() !== '_blank') {
+      return fullTag;
+    }
+    const relMatch = /\srel\s*=\s*"([^"]*)"/i.exec(attrs);
+    const tokens = relMatch ? decodeAttrEntities(relMatch[1]).split(/\s+/).filter(Boolean) : [];
+    const lower = tokens.map((t) => t.toLowerCase());
+    for (const required of ['noopener', 'noreferrer']) {
+      if (!lower.includes(required)) {
+        tokens.push(required);
+        lower.push(required);
+      }
+    }
+    const relAttr = `rel="${escapeAttrValue(tokens.join(' '))}"`;
+    let nextAttrs: string;
+    if (relMatch) {
+      nextAttrs = attrs.replace(relMatch[0], ` ${relAttr}`);
+    } else {
+      const selfClosing = /\s*\/$/.test(attrs);
+      const base = selfClosing ? attrs.replace(/\s*\/$/, '') : attrs;
+      nextAttrs = `${base.replace(/\s+$/, '')} ${relAttr}${selfClosing ? ' /' : ''}`;
+    }
+    return `<a${nextAttrs}>`;
+  });
+}
+
 const storyHtmlFilter = new FilterXSS({
   allowList: STORY_ALLOW_LIST,
   stripIgnoreTag: true,
@@ -174,7 +231,7 @@ const plainTextFilter = new FilterXSS({
  */
 export function sanitizeStoryHtml(html: string): string {
   if (!html) return '';
-  return storyHtmlFilter.process(html);
+  return enforceNoopenerOnBlankTargets(storyHtmlFilter.process(html));
 }
 
 /**
@@ -182,7 +239,7 @@ export function sanitizeStoryHtml(html: string): string {
  */
 export function sanitizeRssHtml(html: string): string {
   if (!html) return '';
-  return rssHtmlFilter.process(html);
+  return enforceNoopenerOnBlankTargets(rssHtmlFilter.process(html));
 }
 
 /**
