@@ -182,7 +182,10 @@ function enforceNoopenerOnBlankTargets(html: string): string {
       return fullTag;
     }
     const relMatch = /\srel\s*=\s*"([^"]*)"/i.exec(attrs);
-    const tokens = relMatch ? decodeAttrEntities(relMatch[1]).split(/\s+/).filter(Boolean) : [];
+    // Drop a pre-existing "opener" token, which would re-enable window.opener access.
+    const tokens = relMatch
+      ? decodeAttrEntities(relMatch[1]).split(/\s+/).filter((t) => Boolean(t) && t.toLowerCase() !== 'opener')
+      : [];
     const lower = tokens.map((t) => t.toLowerCase());
     for (const required of ['noopener', 'noreferrer']) {
       if (!lower.includes(required)) {

@@ -175,6 +175,8 @@ describe('QA hardening: backslash URL prefixes and target=_blank rel', () => {
     expect(opener).toMatch(/rel="[^"]*\bnoopener\b/);
     expect(opener).toMatch(/rel="[^"]*\bnoreferrer\b/);
 
+    expect(opener).not.toMatch(/rel="[^"]*\bopener\b/);
+
     const nofollow = sanitizeStoryHtml('<a href="https://example.com" target="_BLANK" rel="nofollow">x</a>');
     expect(nofollow).toContain('rel="nofollow noopener noreferrer"');
 
