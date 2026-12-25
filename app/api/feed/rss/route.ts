@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getAllStories } from '@/src/utils/stories';
 import { categoryMatches, getCategoryBySlug, type Category } from '@/src/config/categories';
-import DOMPurify from 'isomorphic-dompurify';
+import { sanitizeRssHtml } from '@/utils/sanitize';
 
 // Set cache control headers for better performance
-const CACHE_CONTROL = 'public, max-age=3600, s-maxage=7200, stale-while-revalidate=86400';
+const CACHE_CONTROL = 'public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400';
 
 // Define RSS feed namespaces for enhanced functionality
 const RSS_NAMESPACES = {
@@ -49,14 +49,7 @@ function formatRssDate(date: Date | string): string {
  */
 function cleanHtml(html: string): string {
   // Sanitize HTML to remove potentially harmful content
-  const clean = DOMPurify.sanitize(html, {
-    USE_PROFILES: { html: true },
-    ALLOWED_TAGS: [
-      'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'ul', 'ol', 'li',
-      'strong', 'em', 'a', 'blockquote', 'img', 'figure', 'figcaption'
-    ],
-    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'class']
-  });
+  const clean = sanitizeRssHtml(html);
 
   return clean;
 }
@@ -211,6 +204,8 @@ export async function GET(request: Request) {
     headers: {
       'Content-Type': 'application/xml',
       'Cache-Control': CACHE_CONTROL,
+      'CDN-Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=86400',
+      'Vercel-CDN-Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=86400',
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'strict-origin-when-cross-origin',

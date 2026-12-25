@@ -20,7 +20,6 @@ jest.mock('@/src/services/storyDatabase', () => ({
 }));
 jest.mock('@/services/brevoService', () => ({ sendSubmissionNotification: (...a: unknown[]) => mockNotify(...a) }));
 jest.mock('@/lib/admin-auth', () => ({ isAuthorizationResponse: () => false, requireRole: jest.fn() }));
-jest.mock('isomorphic-dompurify', () => ({ __esModule: true, default: { sanitize: (v: string) => v } }));
 
 import { POST } from '../../app/api/submissions/route';
 

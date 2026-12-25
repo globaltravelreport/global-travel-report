@@ -66,10 +66,14 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-      const result = await processStoryGenerationJob(job);
+      const result = await processStoryGenerationJob(job) as { success?: boolean; outcome?: string } | null;
+      // Fail closed: a missing or non-boolean success flag is treated as a failed run.
+      const runSuccess = typeof result?.success === 'boolean' ? result.success : false;
+      const runOutcome = typeof result?.outcome === 'string' ? result.outcome : (runSuccess ? 'success' : 'failed');
 
       return NextResponse.json({
-        success: true,
+        success: runSuccess,
+        outcome: runOutcome,
         workerVersion: WORKER_VERSION,
         processed: true,
         jobId: job.id,

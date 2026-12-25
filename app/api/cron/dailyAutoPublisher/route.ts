@@ -51,16 +51,22 @@ async function enqueueDailyPublisherJob(triggeredBy: string) {
   }
 
   try {
-    const result = await processStoryGenerationJob(job);
+    const result = await processStoryGenerationJob(job) as { success?: boolean; outcome?: string } | null;
+    // Fail closed: a missing or non-boolean success flag is treated as a failed run.
+    const runSuccess = typeof result?.success === 'boolean' ? result.success : false;
+    const runOutcome = typeof result?.outcome === 'string' ? result.outcome : (runSuccess ? 'success' : 'failed');
 
     return NextResponse.json({
-      success: true,
+      success: runSuccess,
+      outcome: runOutcome,
       queued: true,
       processed: true,
       jobId: job.id,
-      status: 'completed',
+      status: runSuccess ? 'completed' : runOutcome,
       result,
-      message: 'Global Travel Report story generation job completed',
+      message: runSuccess
+        ? 'Global Travel Report story generation job completed'
+        : `Global Travel Report story generation job finished with outcome: ${runOutcome}`,
       workerPath: '/api/cron/storyQueueWorker',
       timestamp: new Date().toISOString()
     });

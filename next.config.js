@@ -190,7 +190,7 @@ const nextConfig = withBundleAnalyzer({
       {
         source: '/rss.xml',
         headers: [
-          { key: 'Cache-Control', value: 'public, max-age=3600, s-maxage=7200, stale-while-revalidate=86400' },
+          { key: 'Cache-Control', value: 'public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400' },
         ],
       },
       // Prerendered listing pages that had no explicit CDN header (Next default max-age=0, must-revalidate).
@@ -208,13 +208,23 @@ const nextConfig = withBundleAnalyzer({
       {
         source: '/stories/:slug',
         headers: [
-          { key: 'Vercel-CDN-Cache-Control', value: 'public, s-maxage=86400, stale-while-revalidate=604800' },
+          { key: 'Vercel-CDN-Cache-Control', value: 'public, s-maxage=604800, stale-while-revalidate=604800' },
+        ],
+      },
+      // Tier 1 (Amber FOT) CDN caching for the metadata sitemap. Next.js metadata routes
+      // send their own Cache-Control, so Vercel-CDN-Cache-Control (top priority at the
+      // Vercel CDN) is set as well. Headers only: no ISR write change (revalidate stays 86400).
+      {
+        source: '/sitemap.xml',
+        headers: [
+          { key: 'Vercel-CDN-Cache-Control', value: 'public, s-maxage=21600, stale-while-revalidate=86400' },
+          { key: 'CDN-Cache-Control', value: 'public, s-maxage=21600, stale-while-revalidate=86400' },
         ],
       },
       ...['/categories/:slug', '/countries/:country', '/destinations/:slug'].map((source) => ({
         source,
         headers: [
-          { key: 'Vercel-CDN-Cache-Control', value: 'public, s-maxage=3600, stale-while-revalidate=86400' },
+          { key: 'Vercel-CDN-Cache-Control', value: 'public, s-maxage=21600, stale-while-revalidate=86400' },
         ],
       })),
       {
