@@ -671,6 +671,7 @@ Hard rules:
 - The source has already passed the minimum quality check. Do not reject normal travel news, aviation, cruise, hotel, destination, travel technology, travel safety or travel industry stories.
 - Return "status": "accepted" unless the source is unrelated to travel or impossible to understand.
 - Use Australian English (favourite, organise, travelling, harbour).
+- Write every sentence in your own words. Do not copy any sentence of eight or more words from the source text into the excerpt or paragraphs; restructure the wording while keeping the facts.
 - Voice: practical, warm, clear, confident editorial desk — never salesy, breathless, or robotic.
 - Mention why the story matters to Australian travellers only where the source supports it.
 - Do not mention AI, automation, RSS, rewriting, prompts, or content generation.
@@ -765,6 +766,14 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
         candidate.excerpt,
         ...candidateParagraphs
       ].join('\n');
+      if (
+        attempt < MAX_AI_REWRITE_ATTEMPTS - 1 &&
+        hasCopiedSentence(source.content, [candidate.excerpt, ...candidateParagraphs].join('\n'))
+      ) {
+        previousError = 'You copied a sentence of eight or more words from the source. Rewrite every sentence in your own words while keeping the same facts.';
+        continue;
+      }
+
       const banned = findGenericAiPhrases(candidateText);
       const formulaReason = isThinOrFormulaCopy({
         title: String(candidate.title),

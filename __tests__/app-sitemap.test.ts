@@ -48,4 +48,36 @@ describe('sitemap', () => {
     expect(home).toBeDefined();
     expect(home).not.toHaveProperty('lastModified');
   });
+
+  it('escapes XML special characters in page and image URLs without double-escaping', async () => {
+    const specialImage = "/images/c.jpg?a=1&unknown=2&b=<c>&d=\"e\"&f='g'";
+    mockedGetAllStories.mockResolvedValue([
+      { ...story, id: '1', slug: 'raw-image', imageUrl: 'https://images.example.com/a.jpg?auto=format&q=80&w=2400' },
+      { ...story, id: '2', slug: 'escaped-image', imageUrl: 'https://images.example.com/b.jpg?auto=format&amp;q=80&#38;w=2400' },
+      { ...story, id: '3', slug: 'special-image', imageUrl: specialImage },
+      { ...story, id: '4', slug: 'story&slug', imageUrl: '/images/relative.jpg?a=1&b=2' },
+    ]);
+
+    const entries = await sitemap();
+    const bySlug = (slug: string) => entries.find((entry) => entry.url.includes('/stories/' + slug));
+    expect(bySlug('raw-image')?.images).toEqual(['https://images.example.com/a.jpg?auto=format&amp;q=80&amp;w=2400']);
+    expect(bySlug('escaped-image')?.images).toEqual(['https://images.example.com/b.jpg?auto=format&amp;q=80&#38;w=2400']);
+    expect(bySlug('story&amp;slug')?.images).toEqual(['https://www.globaltravelreport.com/images/relative.jpg?a=1&amp;b=2']);
+
+    // Use Next.js's own serializer to verify the XML that /sitemap.xml serves.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { resolveSitemap } = require('next/dist/build/webpack/loaders/metadata/resolve-route-data');
+    const xml: string = resolveSitemap(entries);
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    expect(doc.getElementsByTagName('parsererror')).toHaveLength(0);
+    expect(Array.from(doc.getElementsByTagName('image:loc')).map((el) => el.textContent)).toEqual([
+      'https://images.example.com/a.jpg?auto=format&q=80&w=2400',
+      'https://images.example.com/b.jpg?auto=format&q=80&w=2400',
+      'https://www.globaltravelreport.com' + specialImage,
+      'https://www.globaltravelreport.com/images/relative.jpg?a=1&b=2',
+    ]);
+    expect(Array.from(doc.getElementsByTagName('loc')).map((el) => el.textContent))
+      .toContain('https://www.globaltravelreport.com/stories/story&slug');
+    expect(xml).not.toContain('&amp;amp;');
+  });
 });

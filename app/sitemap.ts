@@ -7,6 +7,33 @@ import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/uti
 
 export const revalidate = 86400;
 
+const XML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&apos;',
+};
+
+// Next.js writes sitemap URLs into XML without escaping them.
+// Preserve existing valid XML entities so already-escaped URLs stay unchanged.
+function escapeSitemapXml(value: string): string {
+  return value.replace(/&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);|[&<>"']/g, (match) => {
+    if (match.length === 1) return XML_ESCAPES[match];
+    if (match.startsWith('&#')) {
+      const code = match.startsWith('&#x')
+        ? parseInt(match.slice(3, -1), 16)
+        : parseInt(match.slice(2, -1), 10);
+      const valid = code === 0x9 || code === 0xa || code === 0xd ||
+        (code >= 0x20 && code <= 0xd7ff) ||
+        (code >= 0xe000 && code <= 0xfffd) ||
+        (code >= 0x10000 && code <= 0x10ffff);
+      if (!valid) return '&amp;' + match.slice(1);
+    }
+    return match;
+  });
+}
+
 /**
  * Generate a dynamic sitemap based on actual content
  * @returns A sitemap configuration for Next.js
@@ -153,10 +180,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [
+  const entries: MetadataRoute.Sitemap = [
     ...routes,
     ...storyRoutes,
     ...categoryRoutes,
     ...countryRoutes,
   ];
+
+  return entries.map((entry) => ({
+    ...entry,
+    url: escapeSitemapXml(entry.url),
+    ...(entry.images ? { images: entry.images.map(escapeSitemapXml) } : {}),
+  }));
 }
