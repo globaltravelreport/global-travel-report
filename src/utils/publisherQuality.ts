@@ -141,6 +141,73 @@ export function buildFallbackTitle(text = '', maxLength = 110): string {
   return titleWords.join(' ').replace(/[,:;\-—–]+$/, '').trim() || clean.slice(0, maxLength).replace(/\s+\S*$/, '').trim();
 }
 
+
+const EDITORIAL_NOTE_OR_SOURCE_PATTERNS: RegExp[] = [
+  /\beditorial\s+note\s*:/i,
+  /\beditor(?:'|’)s\s+note\s*:/i,
+  /\bsource\s*:\s*(?:https?:\/\/|[A-Z])/i,
+  /\b(?:originally\s+reported|first\s+reported|reported)\s+by\s+[A-Z]/i,
+  /\baccording\s+to\s+(?:karryon|skift|simple\s+flying|cruise\s+hive|travel\s+off\s+path|travel\s+weekly|the\s+original\s+(?:report|article|source))/i,
+  /https?:\/\//i,
+];
+
+/**
+ * Enforces the editorial rule that published stories must not contain
+ * "Editorial note" blocks, external source attributions, or raw URLs.
+ */
+export function hasEditorialNoteOrSourceReference(text = ''): boolean {
+  const clean = stripTags(text);
+  return EDITORIAL_NOTE_OR_SOURCE_PATTERNS.some((pattern) => pattern.test(clean));
+}
+
+const AU_STRONG_SIGNALS = [
+  /\b(?:australia|australian|aussies?|sydney|melbourne|brisbane|perth|adelaide|canberra|hobart|darwin|cairns|gold\s+coast)\b/i,
+  /\b(?:qantas|jetstar|virgin\s+australia|rex\s+airlines?|bonza|smartraveller|australian\s+passport)\b/i,
+  /\b(?:aud|a\$)\s?\d/i,
+];
+
+const AU_OUTBOUND_SIGNALS = [
+  /\b(?:bali|indonesia|thailand|bangkok|phuket|japan|tokyo|osaka|fiji|new\s+zealand|auckland|queenstown|singapore|vietnam|hanoi|ho\s+chi\s+minh|malaysia|kuala\s+lumpur|hong\s+kong|pacific\s+cruise|trans-tasman)\b/i,
+];
+
+const NON_AU_DOMESTIC_PENALTIES = [
+  /\b(?:americans?\s+can\s+now|u\.?s\.?\s+travellers?|tsa\s+precheck|amtrak|spirit\s+airlines|frontier\s+airlines|southwest\s+airlines|allegiant)\b/i,
+];
+
+/**
+ * Scores an RSS candidate for relevance to Australian travellers so the daily
+ * 3-story target favours stories with genuine Australian utility.
+ */
+export function scoreAustralianRelevance(input: {
+  title?: string;
+  content?: string;
+  country?: string;
+  sourceFeedUrl?: string;
+}): number {
+  const title = String(input?.title || '');
+  const body = String(input?.content || '').slice(0, 1500);
+  const country = String(input?.country || '');
+  const feed = String(input?.sourceFeedUrl || '');
+  let score = 0;
+
+  if (/\.com\.au\b|karryon/i.test(feed)) score += 2;
+  if (/\baustralia\b/i.test(country)) score += 4;
+
+  for (const re of AU_STRONG_SIGNALS) {
+    if (re.test(title)) score += 5;
+    else if (re.test(body)) score += 2;
+  }
+  for (const re of AU_OUTBOUND_SIGNALS) {
+    if (re.test(title)) score += 3;
+    else if (re.test(body)) score += 1;
+  }
+  for (const re of NON_AU_DOMESTIC_PENALTIES) {
+    if (re.test(title)) score -= 4;
+  }
+
+  return score;
+}
+
 export interface RewriteLike {
   title?: string;
   excerpt?: string;
@@ -173,6 +240,9 @@ export function isThinOrFormulaCopy(rewrite: RewriteLike | null | undefined): st
   }
   if (FILLER_BODY_PATTERNS.some((pattern) => pattern.test(content))) {
     return 'formula-body';
+  }
+  if (hasEditorialNoteOrSourceReference(blob)) {
+    return 'editorial-note-or-source-ref';
   }
   if (findGenericAiPhrases(blob).length >= 2) {
     return 'generic-ai-phrases';

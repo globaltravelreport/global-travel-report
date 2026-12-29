@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_PUBLISHER_ABOUT_NOTE } from '@/src/data/guides';
 
 export const metadata: Metadata = {
   title: { absolute: 'About Global Travel Report' },
@@ -45,6 +46,11 @@ export default function AboutPage() {
       <section className="bg-white">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-3 lg:px-8">
           <div className="lg:col-span-2">
+            <div className="mb-8 rounded-lg border border-[#C9A14A]/40 bg-[#F8F5EC] p-6">
+              <h2 className="text-xl font-bold text-[#19273A]">Who runs Global Travel Report</h2>
+              <p className="mt-3 text-base leading-7 text-gray-700">{SITE_PUBLISHER_ABOUT_NOTE}</p>
+            </div>
+
             <h2 className="text-2xl font-bold text-[#19273A]">How we work</h2>
             <div className="mt-6 space-y-5 text-base leading-7 text-gray-700">
               <p>
@@ -79,7 +85,13 @@ export default function AboutPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          <Link href="/guides" className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm transition-colors hover:bg-[#F8F5EC]">
+            <h2 className="text-lg font-bold text-[#19273A]">Practical guides</h2>
+            <p className="mt-2 text-sm leading-6 text-gray-600">
+              Read fact-checked passport, Bali and Thailand entry guides for Australian travellers.
+            </p>
+          </Link>
           <Link href="/why-trust-us" className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm transition-colors hover:bg-[#F8F5EC]">
             <h2 className="text-lg font-bold text-[#19273A]">Why trust us</h2>
             <p className="mt-2 text-sm leading-6 text-gray-600">

@@ -298,6 +298,20 @@ const nextConfig = withBundleAnalyzer({
   // Redirects for SEO
   async redirects() {
     return [
+      // Removed November 2026 mock story URLs redirected to clearly relevant live, non-filler pages.
+      // Intentionally excludes any blanket 404 redirect and excludes the archived EgyptAir duplicate.
+      { source: '/stories/best-hotels-paris', destination: '/categories/accommodation', permanent: true },
+      { source: '/stories/great-barrier-reef', destination: '/countries/australia', permanent: true },
+      { source: '/stories/bangkok-street-food', destination: '/guides/thailand-entry-rules-for-australians', permanent: true },
+      { source: '/stories/top-airlines-business-class', destination: '/categories/air-travel', permanent: true },
+      { source: '/stories/luxury-resorts-maldives', destination: '/categories/accommodation', permanent: true },
+      { source: '/stories/norway-fjords-cruise', destination: '/categories/cruise', permanent: true },
+      { source: '/stories/best-travel-credit-cards', destination: '/categories/finance-points', permanent: true },
+      { source: '/stories/exploring-paris', destination: '/categories/destinations', permanent: true },
+      { source: '/stories/tokyo-hidden-gems', destination: '/categories/destinations', permanent: true },
+      { source: '/stories/kyoto-temples', destination: '/categories/destinations', permanent: true },
+      { source: '/stories/singapore-food-guide', destination: '/categories/food-drink', permanent: true },
+      { source: '/stories/vietnam-coffee-culture', destination: '/categories/food-drink', permanent: true },
       {
         source: '/home',
         destination: '/',

@@ -13,7 +13,7 @@ function pipelineRun(overrides: Partial<StoryPipelineRun> = {}): StoryPipelineRu
     started_at: '2026-06-20T00:00:00.000Z',
     feeds_checked: 4,
     candidates_found: 8,
-    summary: { published: 5, target: 5, outcome: 'success' },
+    summary: { published: 3, target: 3, outcome: 'success' },
     feed_failures: [],
     processed: [],
     created_at: '2026-06-20T00:00:00.000Z',
@@ -23,7 +23,7 @@ function pipelineRun(overrides: Partial<StoryPipelineRun> = {}): StoryPipelineRu
 
 describe('computePipelineRunOutcome & classifyPipelineRunOutcome', () => {
   it('classifies 0 published as failed (never success)', () => {
-    expect(computePipelineRunOutcome({ mode: 'publish', published: 0, failed: 0, target: 5 })).toBe('failed');
+    expect(computePipelineRunOutcome({ mode: 'publish', published: 0, failed: 0, target: 3 })).toBe('failed');
     expect(classifyPipelineRunOutcome(pipelineRun({
       success: true, // legacy false-positive row
       summary: { published: 0, rejected: 10, failed: 0 }
@@ -31,23 +31,23 @@ describe('computePipelineRunOutcome & classifyPipelineRunOutcome', () => {
   });
 
   it('classifies partial runs (e.g. 3/5) as partial (never success)', () => {
-    expect(computePipelineRunOutcome({ mode: 'publish', published: 3, failed: 0, target: 5 })).toBe('partial');
+    expect(computePipelineRunOutcome({ mode: 'publish', published: 2, failed: 0, target: 3 })).toBe('partial');
     expect(classifyPipelineRunOutcome(pipelineRun({
       success: true, // legacy false-positive row (like 24 Dec)
-      summary: { published: 3, rejected: 7, failed: 0 }
+      summary: { published: 2, rejected: 7, failed: 0 }
     }))).toBe('partial');
   });
 
   it('classifies full target with 0 failures as success', () => {
-    expect(computePipelineRunOutcome({ mode: 'publish', published: 5, failed: 0, target: 5 })).toBe('success');
+    expect(computePipelineRunOutcome({ mode: 'publish', published: 3, failed: 0, target: 3 })).toBe('success');
     expect(classifyPipelineRunOutcome(pipelineRun({
       success: true,
-      summary: { published: 5, target: 5, outcome: 'success', failed: 0 }
+      summary: { published: 3, target: 3, outcome: 'success', failed: 0 }
     }))).toBe('success');
   });
 
   it('classifies target met with uncaught failures as partial', () => {
-    expect(computePipelineRunOutcome({ mode: 'publish', published: 5, failed: 1, target: 5 })).toBe('partial');
+    expect(computePipelineRunOutcome({ mode: 'publish', published: 3, failed: 1, target: 3 })).toBe('partial');
   });
 });
 
@@ -59,8 +59,8 @@ describe('getPublishingHealth', () => {
 
     expect(getPublishingHealth(runs, now)).toMatchObject({
       status: 'on_target',
-      dailyTarget: 5,
-      publishedStories: 5,
+      dailyTarget: 3,
+      publishedStories: 3,
       completedRuns: 1,
       partialRuns: 0,
       failedRuns: 0,
@@ -71,9 +71,9 @@ describe('getPublishingHealth', () => {
         feeds_checked: 4,
         candidates_found: 8,
         summary: {
-          target: 5,
+          target: 3,
           outcome: 'success',
-          published: 5,
+          published: 3,
           rejected: 0,
           drafts: 0,
           duplicates: 0,
@@ -87,17 +87,17 @@ describe('getPublishingHealth', () => {
     });
   });
 
-  it('reports at_risk immediately on a single partial run (3/5) and sets latestRun.success=false', () => {
+  it('reports at_risk immediately on a single partial run (2/3) and sets latestRun.success=false', () => {
     const runs = [
       pipelineRun({
         success: true, // even legacy row with false success:true
-        summary: { published: 3, rejected: 7, failed: 0, reviewedCandidates: 10 }
+        summary: { published: 2, rejected: 7, failed: 0, reviewedCandidates: 10 }
       })
     ];
 
     expect(getPublishingHealth(runs, now)).toMatchObject({
       status: 'at_risk',
-      publishedStories: 3,
+      publishedStories: 2,
       completedRuns: 0,
       partialRuns: 1,
       failedRuns: 0,
@@ -105,8 +105,8 @@ describe('getPublishingHealth', () => {
         success: false,
         outcome: 'partial',
         summary: {
-          published: 3,
-          target: 5,
+          published: 2,
+          target: 3,
           outcome: 'partial'
         }
       }

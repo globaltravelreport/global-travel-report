@@ -2,6 +2,7 @@ import { MetadataRoute } from 'next';
 import { getAllStories } from '@/src/utils/stories';
 import { enhanceStoryForSEO } from '@/utils/seoEnhancer';
 import { CATEGORIES } from '@/src/config/categories';
+import { EVERGREEN_GUIDES } from '@/src/data/guides';
 import { getCountrySlugsWithStories } from '@/src/utils/countryRoutes';
 import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
@@ -59,6 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/about',
     '/contact',
     '/stories',
+    '/guides',
     '/privacy-policy',
     '/terms-of-service',
     '/categories', // Add the main categories page
@@ -180,7 +182,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
+  const guideRoutes: MetadataRoute.Sitemap = EVERGREEN_GUIDES.map((guide) => ({
+    url: `${baseUrl}/guides/${guide.slug}`,
+    lastModified: new Date(guide.lastCheckedIso),
+    changeFrequency: 'monthly' as const,
+    priority: 0.9,
+  }));
+
   const entries: MetadataRoute.Sitemap = [
+    ...guideRoutes,
     ...routes,
     ...storyRoutes,
     ...categoryRoutes,

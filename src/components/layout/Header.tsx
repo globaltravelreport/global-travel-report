@@ -101,6 +101,16 @@ export default function Header() {
             >
               Stories
             </Link>
+            <Link
+              href="/guides"
+              className={`text-sm font-medium transition-colors ${
+                pathname === '/guides' || pathname.startsWith('/guides/')
+                  ? 'text-[#C9A14A]'
+                  : 'text-gray-200 hover:text-[#C9A14A]'
+              }`}
+            >
+              Guides
+            </Link>
 
             <Link
               href="/destinations"
