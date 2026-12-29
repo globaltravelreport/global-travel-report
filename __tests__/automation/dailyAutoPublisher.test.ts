@@ -45,12 +45,15 @@ function makeReadyStory(candidate: ReturnType<typeof makeCandidate>): Story {
 }
 
 describe('dailyAutoPublisher timeout & reporting fixes', () => {
-  it('enforces 240-340 word guidance in buildRewritePrompt and preserves zero-filler gates', () => {
+  it('enforces 260-380 word guidance, Australian-angle guardrails, and zero-filler gates in buildRewritePrompt', () => {
     const source = fs.readFileSync(
       path.join(process.cwd(), 'automation', 'dailyAutoPublisher.mjs'),
       'utf8'
     );
-    expect(source).toContain('write 240 to 340 words across 4 to 6 substantial paragraphs (never fewer than 220 words');
+    expect(source).toContain('write 260 to 380 words across 4 to 6 substantial paragraphs (never fewer than 220 words');
+    expect(source).toContain('Australian angle:');
+    expect(source).toContain("Never include any 'Editorial note'");
+    expect(source).toContain("process.env.MAX_STORIES_PER_DAY || '3'");
     expect(source).toContain("validation-failed:fallback-not-publishable");
     expect(source).toContain("validation-failed:too-few-words");
     expect(source).toContain("result.success = result.outcome === 'success';");

@@ -57,6 +57,7 @@ function load(generateStoryContent: jest.Mock) {
     extractJson: JSON.parse,
     findGenericAiPhrases: () => [],
     isThinOrFormulaCopy: () => null,
+    hasEditorialNoteOrSourceReference: () => false,
     isFormulaFallbackTitle: () => false,
     inferCategory: () => 'Cruise',
     inferCountry: () => 'Global',

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Image from 'next/image';
+import Link from 'next/link';
 import { NewsletterSignup } from "@/components/ui/NewsletterSignup";
 import { AdSenseInArticle } from '@/components/ads/AdSense';
 import type { Metadata } from "next";
@@ -9,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { ResponsiveImage } from "@/components/ui/ResponsiveImage";
 import { sanitizeStoryHtml } from '@/utils/sanitize';
+import { selectInArticleLinks, splitSanitizedHtmlForInArticleLinks } from '@/src/utils/internalLinks';
 import { getStoryBySlug } from "@/utils/stories";
 import { Toaster } from 'sonner';
 import { generateStoryMeta } from "@/utils/meta";
@@ -172,6 +174,28 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
       : plainText.split(/\s+/).filter(Boolean).length;
     const readingMinutes = Math.max(1, Math.round(wordTotal / 220));
 
+    const cleanedStoryHtml = sanitizeStoryHtml(
+      story.content
+        .replace(/^\s*\|-\s*\n/m, '')
+        .replace(/^Content:\s*/i, '')
+        .replace(/Metadata in JSON format:[\s\S]*$/, '')
+        .replace(/\s*JSON\s*$/i, '')
+        .replace(/\n---\n[\s\S]*$/, '')
+    );
+    const { before: htmlBeforeLinks, after: htmlAfterLinks } = splitSanitizedHtmlForInArticleLinks(cleanedStoryHtml);
+    const inArticleLinks = selectInArticleLinks(
+      {
+        slug: story.slug,
+        title: story.title,
+        category: story.category,
+        country: story.country,
+        tags: story.tags,
+      },
+      relatedStories,
+      { maxStories: 3, maxGuides: 2 }
+    );
+    const hasInArticleLinks = inArticleLinks.guides.length > 0 || inArticleLinks.stories.length > 0;
+
     // Construct the canonical URL for this story
     const storyUrl = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.globaltravelreport.com'}/stories/${story.slug}`;
 
@@ -316,18 +340,46 @@ export default async function StoryPage({ params }: { params: Promise<StoryParam
           <div className="story-prose max-w-none">
             <p className="mb-8 font-editorial text-xl italic leading-relaxed text-gray-600 md:text-2xl">{story.excerpt}</p>
 
-            <div
-              dangerouslySetInnerHTML={{
-                __html: sanitizeStoryHtml(
-                  story.content
-                    .replace(/^\s*\|-\s*\n/m, '')
-                    .replace(/^Content:\s*/i, '')
-                    .replace(/Metadata in JSON format:[\s\S]*$/, '')
-                    .replace(/\s*JSON\s*$/i, '')
-                    .replace(/\n---\n[\s\S]*$/, '')
-                )
-              }}
-            />
+            <div dangerouslySetInnerHTML={{ __html: htmlBeforeLinks }} />
+
+            {hasInArticleLinks && (
+              <aside
+                aria-label="Related reading and practical guides"
+                className="not-prose my-8 rounded-xl border border-[#C9A14A]/40 bg-[#F8F5EC] p-5"
+              >
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#8A6A20]">
+                  Related on Global Travel Report
+                </p>
+                <ul className="mt-3 space-y-2 text-sm leading-6">
+                  {inArticleLinks.guides.map((guide) => (
+                    <li key={guide.slug} className="flex items-baseline gap-2">
+                      <span className="shrink-0 rounded bg-[#19273A] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                        Guide
+                      </span>
+                      <Link
+                        href={`/guides/${guide.slug}`}
+                        className="font-semibold text-[#19273A] underline decoration-[#C9A14A]/70 underline-offset-2 hover:text-[#8A6A20]"
+                      >
+                        {guide.title}
+                      </Link>
+                    </li>
+                  ))}
+                  {inArticleLinks.stories.map((item) => (
+                    <li key={item.slug} className="flex items-baseline gap-2">
+                      <span className="shrink-0 text-[#8A6A20]" aria-hidden="true">→</span>
+                      <Link
+                        href={`/stories/${item.slug}`}
+                        className="font-medium text-[#19273A] underline decoration-gray-300 underline-offset-2 hover:text-[#8A6A20]"
+                      >
+                        {item.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
+
+            {htmlAfterLinks && <div dangerouslySetInnerHTML={{ __html: htmlAfterLinks }} />}
 
             <AdSenseInArticle />
           </div>

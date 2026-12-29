@@ -1,4 +1,5 @@
 import { Story } from '@/types/Story';
+import { isThinOrFormulaCopy } from '@/src/utils/publisherQuality';
 import { revalidateStoryCache, STORY_CACHE_REVALIDATE_SECONDS, STORY_CACHE_TAG } from '@/lib/story-cache';
 
 /** Card/list columns — excludes the full article HTML body. */
@@ -811,46 +812,66 @@ export class SupabaseStoryStore {
           story: { slug: string; category: string; country: string },
           limit = 3
         ): Promise<Story[]> {
-          // First try: same category AND country, excluding current slug
+          // Only fetch the columns needed to filter and display related stories.
+          const relatedSelect = 'id,slug,title,excerpt,category,country,image_url,image_alt,word_count,published_at,status';
+          const qualityFilter = {
+            status: 'eq.published',
+            word_count: 'gte.180',
+            excerpt: 'not.ilike.*planning note for Australian travellers as details firm up*',
+            content: 'not.ilike.*Early reporting points to key supplier moves*',
+            slug: `neq.${story.slug}`,
+            order: 'published_at.desc.nullslast',
+          };
+
+          const collectClean = (rows: SupabaseStoryRow[], acc: Story[], seen: Set<string>) => {
+            for (const row of rows) {
+              if (!row.slug || seen.has(row.slug)) continue;
+              if (isThinOrFormulaCopy({ title: row.title, excerpt: row.excerpt || '', content: row.content || '' }, { forExistingLinks: true })) {
+                continue;
+              }
+              seen.add(row.slug);
+              acc.push(this.toStory(row));
+              if (acc.length >= limit) break;
+            }
+          };
+
+          const collected: Story[] = [];
+          const seen = new Set<string>([story.slug]);
+
           const rows = await this.request<SupabaseStoryRow[]>('stories', {
-                  query: {
-                            select: STORY_LIST_SELECT,
-                            status: 'eq.published',
-                            category: `eq.${story.category}`,
-                            country: `eq.${story.country}`,
-                            slug: `neq.${story.slug}`,
-                            order: 'published_at.desc.nullslast',
-                            limit: String(limit),
-                          },
-                  cache: 'public',
-                });
-          if (rows.length >= limit) return rows.map((r) => this.toStory(r));
+            query: {
+              select: relatedSelect,
+              ...qualityFilter,
+              limit: String(limit + 3),
+              category: `eq.${story.category}`,
+              country: `eq.${story.country}`,
+            },
+            cache: 'public',
+          });
+          collectClean(rows, collected, seen);
+          if (collected.length >= limit) return collected;
 
-          // Fallback: same category only, excluding current slug
           const byCat = await this.request<SupabaseStoryRow[]>('stories', {
-                  query: {
-                            select: STORY_LIST_SELECT,
-                            status: 'eq.published',
-                            category: `eq.${story.category}`,
-                            slug: `neq.${story.slug}`,
-                            order: 'published_at.desc.nullslast',
-                            limit: String(limit),
-                          },
-                  cache: 'public',
-                });
-          if (byCat.length >= limit) return byCat.map((r) => this.toStory(r));
+            query: {
+              select: relatedSelect,
+              ...qualityFilter,
+              limit: String(limit + 6),
+              category: `eq.${story.category}`,
+            },
+            cache: 'public',
+          });
+          collectClean(byCat, collected, seen);
+          if (collected.length >= limit) return collected;
 
-          // Final fallback: most recent published stories, excluding current slug
           const recent = await this.request<SupabaseStoryRow[]>('stories', {
-                  query: {
-                            select: STORY_LIST_SELECT,
-                            status: 'eq.published',
-                            slug: `neq.${story.slug}`,
-                            order: 'published_at.desc.nullslast',
-                            limit: String(limit),
-                          },
-                  cache: 'public',
-                });
-          return recent.map((r) => this.toStory(r));
+            query: {
+              select: relatedSelect,
+              ...qualityFilter,
+              limit: String(limit + 6),
+            },
+            cache: 'public',
+          });
+          collectClean(recent, collected, seen);
+          return collected;
         }
 }

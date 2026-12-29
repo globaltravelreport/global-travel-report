@@ -28,15 +28,17 @@ import {
   extractJson,
   findGenericAiPhrases,
   isFormulaFallbackTitle,
-  isThinOrFormulaCopy
+  isThinOrFormulaCopy,
+  hasEditorialNoteOrSourceReference,
+  scoreAustralianRelevance
 } from '../src/utils/publisherQuality.ts';
 
 dotenv.config({ path: '.env.local' });
 
-// A single daily cron run publishes the five-story editorial target. This
-// keeps the schedule compatible with Vercel's cron limits and avoids jobs
-// being silently skipped on lower plans.
-const MAX_STORIES_PER_RUN = Math.max(1, Math.min(Number.parseInt(process.env.MAX_STORIES_PER_DAY || '5', 10), 5));
+// A single daily cron run publishes the 3-story quality-first editorial target.
+// Keeps stories stronger and stays safely inside Vercel Hobby runtime limits
+// and the free Cloudflare Workers AI allowance.
+const MAX_STORIES_PER_RUN = Math.max(1, Math.min(Number.parseInt(process.env.MAX_STORIES_PER_DAY || '3', 10), 5));
 const MIN_SOURCE_WORDS = Number.parseInt(process.env.MIN_RSS_SOURCE_WORDS || '120', 10);
 const MIN_REWRITTEN_WORDS = Number.parseInt(process.env.MIN_REWRITTEN_STORY_WORDS || '180', 10);
 const MAX_CANDIDATES_TO_REVIEW = Math.max(5, Math.min(Number.parseInt(process.env.MAX_RSS_CANDIDATES_TO_REVIEW || '12', 10), 15));
@@ -649,6 +651,12 @@ async function fetchRssCandidates(feedUrls) {
         return bHasEnoughText - aHasEnoughText;
       }
 
+      const aAuScore = scoreAustralianRelevance(a);
+      const bAuScore = scoreAustralianRelevance(b);
+      if (aAuScore !== bAuScore) {
+        return bAuScore - aAuScore;
+      }
+
       if (a.rssWordCount !== b.rssWordCount) {
         return b.rssWordCount - a.rssWordCount;
       }
@@ -673,14 +681,15 @@ Hard rules:
 - Use Australian English (favourite, organise, travelling, harbour).
 - Write every sentence in your own words. Do not copy any sentence of eight or more words from the source text into the excerpt or paragraphs; restructure the wording while keeping the facts.
 - Voice: practical, warm, clear, confident editorial desk — never salesy, breathless, or robotic.
-- Mention why the story matters to Australian travellers only where the source supports it.
+- Australian angle: explain what the news means for Australian travellers — such as Australian departures, local availability, or AUD prices — ONLY where those facts appear in the source. Never invent currency conversions, AUD equivalents, routes, or prices not stated in the source.
+- Never include any 'Editorial note', 'Editor's note', source credit (such as 'according to [publication]' or 'Source:'), or external links/URLs anywhere in the title, excerpt, or paragraphs.
 - Do not mention AI, automation, RSS, rewriting, prompts, or content generation.
 - Choose exactly one category from this list: ${ALLOWED_CATEGORIES.join(', ')}. Do not invent or modify category names.
 - Title: complete, natural editorial headline (50 to 95 characters, never cut off mid-phrase). Must name the operator, place, or concrete change from the source. Never use "Update for Travellers" or category-only headlines.
 - Bad title examples to avoid: "Luxury Travel Update for Travellers: Inside Abercrombie Kent", "Australia Airline Update for Travellers: years How", "Greece Accommodation Update for Travellers: Wyndham Watching".
 - Good title examples: "Abercrombie & Kent adds Patagonia small-group departures", "Qantas tweaks Sydney–Tokyo schedule for peak season", "Wyndham expands Greece hotel pipeline".
 - Excerpt: one useful sentence, 140–155 characters, unique to THIS story — say what changed and for whom. Never reuse a shared blurb like "Practical context for travellers checking bookings…".
-- Length: write 240 to 340 words across 4 to 6 substantial paragraphs (never fewer than 220 words — articles under 200 words will be rejected). Use concrete facts, dates, routes, and context from the source; never pad with fluff or clichés.
+- Length: write 260 to 380 words across 4 to 6 substantial paragraphs (never fewer than 220 words — articles under 200 words will be rejected). Use concrete facts, dates, routes, and context from the source; never pad with fluff or clichés.
 - Paragraphs: 4 to 6 substantial paragraphs with varied openings and sentence rhythm. Do NOT follow a fixed template every time. Mix news-first, context-first, or detail-first openings across stories.
 - Ban formula openings and clichés such as: "travellers are set to", "whether you are a seasoned traveller", "hidden gem", "must-visit", "paradise", "unforgettable experience", "in today's fast-paced world", "nestled in the heart of", "delve into", "game-changer", "seamless experience", "in conclusion".
 - Do not end with a generic wrap-up. Close with a concrete planning note, timing caveat, or booking implication when relevant. Do not tell readers to leave the site to "check the original source" or click through to another publication.
@@ -696,7 +705,7 @@ Return this JSON shape:
   "title": "complete natural editorial headline (50-95 chars, never cut off)",
   "excerpt": "useful meta description between 140 and 155 characters",
   "publishedAt": "${source.originalPublishedAt || new Date().toISOString()}",
-  "paragraphs": ["4 to 6 substantial human-sounding paragraphs totaling 240-340 words"],
+  "paragraphs": ["4 to 6 substantial human-sounding paragraphs totaling 260-380 words"],
   "category": "one exact category from the allowed list",
   "country": "best matching country or Global",
   "tags": ["5", "short", "tags"],
@@ -766,6 +775,11 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
         candidate.excerpt,
         ...candidateParagraphs
       ].join('\n');
+      if (hasEditorialNoteOrSourceReference(candidateText)) {
+        previousError = 'Do not include any editorial note, source attribution, or URL in the title, excerpt, or paragraphs.';
+        continue;
+      }
+
       if (
         attempt < MAX_AI_REWRITE_ATTEMPTS - 1 &&
         hasCopiedSentence(source.content, [candidate.excerpt, ...candidateParagraphs].join('\n'))

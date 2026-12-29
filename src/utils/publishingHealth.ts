@@ -1,6 +1,6 @@
 import type { StoryPipelineRun } from '@/src/services/supabaseStoryStore';
 
-export const DAILY_PUBLISHING_TARGET = 5;
+export const DAILY_PUBLISHING_TARGET = 3;
 const SYDNEY_TIME_ZONE = 'Australia/Sydney';
 
 export type PublishingHealthStatus = 'on_target' | 'in_progress' | 'at_risk' | 'behind' | 'unavailable';

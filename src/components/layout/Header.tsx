@@ -101,6 +101,16 @@ export default function Header() {
             >
               Stories
             </Link>
+            <Link
+              href="/guides"
+              className={`text-sm font-medium transition-colors ${
+                pathname === '/guides' || pathname.startsWith('/guides/')
+                  ? 'text-[#C9A14A]'
+                  : 'text-gray-200 hover:text-[#C9A14A]'
+              }`}
+            >
+              Guides
+            </Link>
 
             <Link
               href="/destinations"
@@ -233,6 +243,19 @@ export default function Header() {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 Stories
+              </Link>
+
+              <Link
+                href="/guides"
+                className={cn(
+                  'transition-colors hover:text-[#C9A14A] py-2 px-4 rounded-md',
+                  pathname === '/guides' || pathname.startsWith('/guides/')
+                    ? 'bg-[#19273A]/30 text-[#C9A14A] font-semibold'
+                    : 'text-white'
+                )}
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                Guides
               </Link>
 
               <Link

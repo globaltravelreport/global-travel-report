@@ -19,7 +19,7 @@ describe('GET /api/health', () => {
     mockedStore.isConfigured.mockReturnValue(true);
   });
 
-  it('returns HTTP 200 and reports on_target for a full 5/5 run', async () => {
+  it('returns HTTP 200 and reports on_target for a full 3/3 run', async () => {
     const nowIso = new Date().toISOString();
     mockedStore.getLatestPipelineRuns.mockResolvedValue([
       {
@@ -30,7 +30,7 @@ describe('GET /api/health', () => {
         finished_at: nowIso,
         feeds_checked: 8,
         candidates_found: 55,
-        summary: { published: 5, target: 5, outcome: 'success', rejected: 0, drafts: 0, duplicates: 0, failed: 0, reviewedCandidates: 5 },
+        summary: { published: 3, target: 3, outcome: 'success', rejected: 0, drafts: 0, duplicates: 0, failed: 0, reviewedCandidates: 3 },
         feed_failures: [],
         processed: [],
         created_at: nowIso
@@ -47,7 +47,7 @@ describe('GET /api/health', () => {
     expect(body.publishing.latestRun.success).toBe(true);
   });
 
-  it('returns HTTP 200 and exposes partial outcome + at_risk on a 3/5 run', async () => {
+  it('returns HTTP 200 and exposes partial outcome + at_risk on a 2/3 run', async () => {
     const nowIso = new Date().toISOString();
     mockedStore.getLatestPipelineRuns.mockResolvedValue([
       {
@@ -58,7 +58,7 @@ describe('GET /api/health', () => {
         finished_at: nowIso,
         feeds_checked: 8,
         candidates_found: 55,
-        summary: { published: 3, target: 5, outcome: 'partial', rejected: 4, drafts: 0, duplicates: 0, failed: 0, reviewedCandidates: 7 },
+        summary: { published: 2, target: 3, outcome: 'partial', rejected: 4, drafts: 0, duplicates: 0, failed: 0, reviewedCandidates: 7 },
         feed_failures: [],
         processed: [{ status: 'stopped', reason: 'time-budget-exhausted' }],
         created_at: nowIso
@@ -87,7 +87,7 @@ describe('GET /api/health', () => {
         finished_at: nowIso,
         feeds_checked: 8,
         candidates_found: 55,
-        summary: { published: 0, target: 5, outcome: 'failed', rejected: 10, drafts: 0, duplicates: 0, failed: 0, reviewedCandidates: 10 },
+        summary: { published: 0, target: 3, outcome: 'failed', rejected: 10, drafts: 0, duplicates: 0, failed: 0, reviewedCandidates: 10 },
         feed_failures: [],
         processed: [],
         created_at: nowIso

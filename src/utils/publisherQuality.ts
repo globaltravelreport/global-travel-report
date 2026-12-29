@@ -141,6 +141,83 @@ export function buildFallbackTitle(text = '', maxLength = 110): string {
   return titleWords.join(' ').replace(/[,:;\-—–]+$/, '').trim() || clean.slice(0, maxLength).replace(/\s+\S*$/, '').trim();
 }
 
+
+const EDITORIAL_NOTE_OR_SOURCE_PATTERNS: RegExp[] = [
+  // Editorial markers: a marker followed by a colon/dash, or a standalone heading.
+  /\b(?:editorial[ \t]+note|editor(?:'|’)s[ \t]+note)[ \t*_]*[:–—]/i,
+  /^[ \t>*_\-[(]*(?:editorial[ \t]+note|editor(?:'|’)s[ \t]+note)[ \t*_\])]*(?:$|[-])/im,
+  // A credit must start its own line; mid-sentence "source:" is ordinary prose.
+  /^[ \t>*_\-[(]*sources?[ \t*_\]]*:/im,
+  // Attribution only when a known news outlet is named.
+  new RegExp(
+    '\\b(?:according[ \\t]+to(?:[ \\t]+(?:a[ \\t]+)?(?:report|article)[ \\t]+(?:by|from|in))?|(?:(?:originally|first)[ \\t]+)?reported[ \\t]+(?:by|in))[ \\t]+(?:the[ \\t]+)?(?:reporting[ \\t]+from[ \\t]+)?'
+    + '(?:karryon|skift|simple[ \\t]+flying|cruise[ \\t]+hive|travel[ \\t]+off[ \\t]+path|travel[ \\t]+weekly|travelpulse|travel[ \\t]+pulse|cruise[ \\t]+industry[ \\t]+news|points[ \\t]+guy|cond[eé][ \\t]+nast[ \\t]+travell?er|new[ \\t]+york[ \\t]+times|royal[ \\t]+caribbean[ \\t]+blog|time[ \\t]+out|travel[ \\t]+[+][ \\t]+leisure|reuters)\\b',
+    'i'
+  ),
+];
+
+/**
+ * Narrow publishing guard for unambiguous editorial notes, line-leading source
+ * credits and attribution to known outlets. Preserves paragraph boundaries.
+ */
+export function hasEditorialNoteOrSourceReference(text = ''): boolean {
+  // Detection only: treat markup boundaries as line breaks. Rendering still uses sanitizeStoryHtml.
+  const clean = String(text || '')
+    .split('<').join('\n')
+    .split('>').join('\n')
+    .split('\r').join('\n');
+  return EDITORIAL_NOTE_OR_SOURCE_PATTERNS.some((pattern) => pattern.test(clean));
+}
+
+
+const AU_STRONG_SIGNALS = [
+  /\b(?:australia|australian|aussies?|sydney|melbourne|brisbane|perth|adelaide|canberra|hobart|darwin|cairns|gold\s+coast)\b/i,
+  /\b(?:qantas|jetstar|virgin\s+australia|rex\s+airlines?|bonza|smartraveller|australian\s+passport)\b/i,
+  /\b(?:aud|a\$)\s?\d/i,
+];
+
+const AU_OUTBOUND_SIGNALS = [
+  /\b(?:bali|indonesia|thailand|bangkok|phuket|japan|tokyo|osaka|fiji|new\s+zealand|auckland|queenstown|singapore|vietnam|hanoi|ho\s+chi\s+minh|malaysia|kuala\s+lumpur|hong\s+kong|pacific\s+cruise|trans-tasman)\b/i,
+];
+
+const NON_AU_DOMESTIC_PENALTIES = [
+  /\b(?:americans?\s+can\s+now|u\.?s\.?\s+travellers?|tsa\s+precheck|amtrak|spirit\s+airlines|frontier\s+airlines|southwest\s+airlines|allegiant)\b/i,
+];
+
+/**
+ * Scores an RSS candidate for relevance to Australian travellers so the daily
+ * 3-story target favours stories with genuine Australian utility.
+ */
+export function scoreAustralianRelevance(input: {
+  title?: string;
+  content?: string;
+  country?: string;
+  sourceFeedUrl?: string;
+}): number {
+  const title = String(input?.title || '');
+  const body = String(input?.content || '').slice(0, 1500);
+  const country = String(input?.country || '');
+  const feed = String(input?.sourceFeedUrl || '');
+  let score = 0;
+
+  if (/\.com\.au\b|karryon/i.test(feed)) score += 2;
+  if (/\baustralia\b/i.test(country)) score += 4;
+
+  for (const re of AU_STRONG_SIGNALS) {
+    if (re.test(title)) score += 5;
+    else if (re.test(body)) score += 2;
+  }
+  for (const re of AU_OUTBOUND_SIGNALS) {
+    if (re.test(title)) score += 3;
+    else if (re.test(body)) score += 1;
+  }
+  for (const re of NON_AU_DOMESTIC_PENALTIES) {
+    if (re.test(title)) score -= 4;
+  }
+
+  return score;
+}
+
 export interface RewriteLike {
   title?: string;
   excerpt?: string;
@@ -153,7 +230,10 @@ export interface RewriteLike {
  * Editorial quality gate: returns a short rejection reason code when copy is
  * formulaic, filler, truncated, or AI-cliché-heavy; otherwise null.
  */
-export function isThinOrFormulaCopy(rewrite: RewriteLike | null | undefined): string | null {
+export function isThinOrFormulaCopy(
+  rewrite: RewriteLike | null | undefined,
+  options: { forExistingLinks?: boolean } = {}
+): string | null {
   const title = rewrite?.title || '';
   const excerpt = rewrite?.excerpt || '';
   const content = rewrite?.content || '';
@@ -173,6 +253,10 @@ export function isThinOrFormulaCopy(rewrite: RewriteLike | null | undefined): st
   }
   if (FILLER_BODY_PATTERNS.some((pattern) => pattern.test(content))) {
     return 'formula-body';
+  }
+  // The publishing-only guard must not remove already published stories from internal links.
+  if (!options.forExistingLinks && hasEditorialNoteOrSourceReference(blob)) {
+    return 'editorial-note-or-source-ref';
   }
   if (findGenericAiPhrases(blob).length >= 2) {
     return 'generic-ai-phrases';
