@@ -161,10 +161,11 @@ const EDITORIAL_NOTE_OR_SOURCE_PATTERNS: RegExp[] = [
  * credits and attribution to known outlets. Preserves paragraph boundaries.
  */
 export function hasEditorialNoteOrSourceReference(text = ''): boolean {
+  // Detection only: treat markup boundaries as line breaks. Rendering still uses sanitizeStoryHtml.
   const clean = String(text || '')
-        .replace(/<br[^>]*>/gi, "\n")
-    .replace(/<[^>]*>/g, (tag) => /^<\/?[ \t]*(?:p|div|li|ul|ol|h[1-6]|blockquote|section|article)\b/i.test(tag) ? '\n' : '')
-    .replace(/\r\n?/g, '\n');
+    .split('<').join('\n')
+    .split('>').join('\n')
+    .split('\r').join('\n');
   return EDITORIAL_NOTE_OR_SOURCE_PATTERNS.some((pattern) => pattern.test(clean));
 }
 
