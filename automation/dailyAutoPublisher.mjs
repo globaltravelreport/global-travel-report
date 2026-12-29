@@ -775,6 +775,11 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
         candidate.excerpt,
         ...candidateParagraphs
       ].join('\n');
+      if (hasEditorialNoteOrSourceReference([candidate.title, candidate.excerpt, ...candidateParagraphs].join('\n'))) {
+        previousError = 'Do not include any editorial note, source attribution, or URL in the title, excerpt, or paragraphs.';
+        continue;
+      }
+
       if (
         attempt < MAX_AI_REWRITE_ATTEMPTS - 1 &&
         hasCopiedSentence(source.content, [candidate.excerpt, ...candidateParagraphs].join('\n'))
