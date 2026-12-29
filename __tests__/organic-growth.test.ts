@@ -139,11 +139,48 @@ describe('Organic growth bundle', () => {
       expect(auScore).toBeGreaterThan(5);
     });
 
-    it('rejects editorial notes, external source credits, and raw URLs in story copy', () => {
+    it.each([
+      'Delays were reported by passengers.',
+      'The change was reported by Qantas.',
+      'They relied on one source: a spokesperson.',
+      'Delays were reported by the airport operator on Tuesday.',
+      'Travellers reported by phone that queues were long.',
+      'The disruption, according to the airline, affected Sydney flights.',
+      'Karryon relaunched its website, and Travel Off Path published a destination list.',
+    ])('allows natural phrasing: %s', (text) => {
+      expect(hasEditorialNoteOrSourceReference(text)).toBe(false);
+      const story = {
+        slug: 'natural-phrasing',
+        title: 'Qantas adds extra Sydney to Tokyo flights for summer',
+        excerpt: text,
+        content: text,
+        category: 'Air Travel',
+        wordCount: 280,
+        status: 'published',
+      };
+      expect(isFillerOrHiddenStory(story)).toBe(false);
+      expect(isThinOrFormulaCopy(story)).toBeNull();
+    });
+
+    it('keeps existing published stories eligible for links regardless of source phrasing', () => {
+      expect(isFillerOrHiddenStory({
+        slug: 'existing-story',
+        title: 'Qantas adds extra Sydney to Tokyo flights for summer',
+        excerpt: 'According to Karryon, Qantas will add flights between Sydney and Tokyo.',
+        category: 'Air Travel',
+        wordCount: 280,
+        status: 'published',
+      })).toBe(false);
+    });
+
+    it('rejects editorial notes, line-leading source credits, and known outlet attributions', () => {
       expect(hasEditorialNoteOrSourceReference('Editorial note: details verified.')).toBe(true);
       expect(hasEditorialNoteOrSourceReference("Editor's note: updated today.")).toBe(true);
       expect(hasEditorialNoteOrSourceReference('According to Karryon, fares rose.')).toBe(true);
-      expect(hasEditorialNoteOrSourceReference('Read more at https://example.com/news')).toBe(true);
+      expect(hasEditorialNoteOrSourceReference('First paragraph.\n\nSource: Karryon')).toBe(true);
+      expect(hasEditorialNoteOrSourceReference('<p>First paragraph.</p><p><strong>Source:</strong> Karryon</p>')).toBe(true);
+      expect(hasEditorialNoteOrSourceReference('Editor’s note: updated today.')).toBe(true);
+      expect(hasEditorialNoteOrSourceReference('Fares rose, as reported by Skift.')).toBe(true);
       expect(hasEditorialNoteOrSourceReference('Qantas will add three weekly flights from Sydney to Tokyo.')).toBe(false);
 
       expect(
@@ -183,5 +220,45 @@ describe('Organic growth bundle', () => {
       expect(redirects.some((r: { source: string }) => r.source.startsWith('/stories/') && (r.source.includes('*') || r.source.includes(':')))).toBe(false);
       expect(redirects.some((r: { source: string }) => /egyptair/i.test(r.source))).toBe(false);
     });
+  });
+});
+
+describe('Independent review follow-ups', () => {
+  it('shows 2027 passport fees and limits 2026 fees to 31 December 2026', () => {
+    const guide = getGuideBySlug('australian-passport-costs-processing-renewal')!;
+    expect(guide.title).toContain('2027');
+    expect(guide.description).toContain('A$438');
+    expect(guide.description).toContain('1 January 2027');
+    expect(guide.quickSummary.join(' ')).toContain('A$422');
+    const table = guide.sections.find((section) => section.id === 'passport-fees')!.table!;
+    expect(table.headers).toEqual(['Passport or service', 'From 1 January 2027 (AUD)', 'Until 31 December 2026 (AUD)']);
+    expect(table.rows[0]).toEqual(['10-year validity Adult passport (aged 16 and over)', '$438', '$422']);
+    expect(JSON.stringify(guide)).not.toContain('439');
+  });
+
+  it.each([
+    { title: 'New visa rules for UK visitors', category: 'Travel Safety', country: 'United Kingdom', tags: ['visa', 'entry'] },
+    { title: 'International departures rise at Sydney Airport', category: 'Air Travel', country: 'Australia', tags: ['airport', 'departure'] },
+    { title: 'Qantas renews its domestic fleet', category: 'Air Travel', country: 'Australia', tags: ['renewal'] },
+  ])('does not add guides for generic travel terms: $title', (story) => {
+    expect(getMatchingGuidesForStory(story)).toEqual([]);
+  });
+
+  it('links only the topic-specific guide', () => {
+    expect(getMatchingGuidesForStory({
+      title: 'Australian passport prices to rise from January',
+      category: 'Travel Safety',
+      country: 'Australia',
+    }).map((g) => g.slug)).toEqual(['australian-passport-costs-processing-renewal']);
+    expect(getMatchingGuidesForStory({
+      title: 'Bangkok airport upgrades international arrivals',
+      category: 'Destinations',
+      country: 'Thailand',
+    }).map((g) => g.slug)).toEqual(['thailand-entry-rules-for-australians']);
+    expect(getMatchingGuidesForStory({
+      title: 'Balance restored at British passport office',
+      category: 'Travel News',
+      country: 'United Kingdom',
+    })).toEqual([]);
   });
 });

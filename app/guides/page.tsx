@@ -9,7 +9,7 @@ const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.globaltravelrep
 export const metadata: Metadata = {
   title: { absolute: 'Practical Travel Guides for Australians | Global Travel Report' },
   description:
-    'Lasting, fact-checked practical guides for Australian travellers covering Australian passport fees and processing times, Bali entry rules and Thailand entry requirements.',
+    'Lasting practical guides for Australian travellers, checked against official sources, covering Australian passport fees and processing times, Bali entry rules and Thailand entry requirements.',
   alternates: {
     canonical: `${baseUrl}/guides`,
   },

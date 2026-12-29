@@ -143,22 +143,31 @@ export function buildFallbackTitle(text = '', maxLength = 110): string {
 
 
 const EDITORIAL_NOTE_OR_SOURCE_PATTERNS: RegExp[] = [
-  /\beditorial\s+note\s*:/i,
-  /\beditor(?:'|’)s\s+note\s*:/i,
-  /\bsource\s*:\s*(?:https?:\/\/|[A-Z])/i,
-  /\b(?:originally\s+reported|first\s+reported|reported)\s+by\s+[A-Z]/i,
-  /\baccording\s+to\s+(?:karryon|skift|simple\s+flying|cruise\s+hive|travel\s+off\s+path|travel\s+weekly|the\s+original\s+(?:report|article|source))/i,
-  /https?:\/\//i,
+  // Editorial markers: a marker followed by a colon/dash, or a standalone heading.
+  /\b(?:editorial[ \t]+note|editor(?:'|’)s[ \t]+note)[ \t*_]*[:–—]/i,
+  /^[ \t>*_\-[(]*(?:editorial[ \t]+note|editor(?:'|’)s[ \t]+note)[ \t*_\])]*(?:$|[-])/im,
+  // A credit must start its own line; mid-sentence "source:" is ordinary prose.
+  /^[ \t>*_\-[(]*sources?[ \t*_\]]*:/im,
+  // Attribution only when a known news outlet is named.
+  new RegExp(
+    '\\b(?:according[ \\t]+to(?:[ \\t]+(?:a[ \\t]+)?(?:report|article)[ \\t]+(?:by|from|in))?|(?:(?:originally|first)[ \\t]+)?reported[ \\t]+(?:by|in))[ \\t]+(?:the[ \\t]+)?(?:reporting[ \\t]+from[ \\t]+)?'
+    + '(?:karryon|skift|simple[ \\t]+flying|cruise[ \\t]+hive|travel[ \\t]+off[ \\t]+path|travel[ \\t]+weekly|travelpulse|travel[ \\t]+pulse|cruise[ \\t]+industry[ \\t]+news|points[ \\t]+guy|cond[eé][ \\t]+nast[ \\t]+travell?er|new[ \\t]+york[ \\t]+times|royal[ \\t]+caribbean[ \\t]+blog|time[ \\t]+out|travel[ \\t]+[+][ \\t]+leisure|reuters)\\b',
+    'i'
+  ),
 ];
 
 /**
- * Enforces the editorial rule that published stories must not contain
- * "Editorial note" blocks, external source attributions, or raw URLs.
+ * Narrow publishing guard for unambiguous editorial notes, line-leading source
+ * credits and attribution to known outlets. Preserves paragraph boundaries.
  */
 export function hasEditorialNoteOrSourceReference(text = ''): boolean {
-  const clean = stripTags(text);
+  const clean = String(text || '')
+        .replace(/<br[^>]*>/gi, "\n")
+    .replace(/<[^>]*>/g, (tag) => /^<\/?[ \t]*(?:p|div|li|ul|ol|h[1-6]|blockquote|section|article)\b/i.test(tag) ? '\n' : '')
+    .replace(/\r\n?/g, '\n');
   return EDITORIAL_NOTE_OR_SOURCE_PATTERNS.some((pattern) => pattern.test(clean));
 }
+
 
 const AU_STRONG_SIGNALS = [
   /\b(?:australia|australian|aussies?|sydney|melbourne|brisbane|perth|adelaide|canberra|hobart|darwin|cairns|gold\s+coast)\b/i,
@@ -220,7 +229,10 @@ export interface RewriteLike {
  * Editorial quality gate: returns a short rejection reason code when copy is
  * formulaic, filler, truncated, or AI-cliché-heavy; otherwise null.
  */
-export function isThinOrFormulaCopy(rewrite: RewriteLike | null | undefined): string | null {
+export function isThinOrFormulaCopy(
+  rewrite: RewriteLike | null | undefined,
+  options: { forExistingLinks?: boolean } = {}
+): string | null {
   const title = rewrite?.title || '';
   const excerpt = rewrite?.excerpt || '';
   const content = rewrite?.content || '';
@@ -241,7 +253,8 @@ export function isThinOrFormulaCopy(rewrite: RewriteLike | null | undefined): st
   if (FILLER_BODY_PATTERNS.some((pattern) => pattern.test(content))) {
     return 'formula-body';
   }
-  if (hasEditorialNoteOrSourceReference(blob)) {
+  // The publishing-only guard must not remove already published stories from internal links.
+  if (!options.forExistingLinks && hasEditorialNoteOrSourceReference(blob)) {
     return 'editorial-note-or-source-ref';
   }
   if (findGenericAiPhrases(blob).length >= 2) {

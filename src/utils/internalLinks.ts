@@ -37,7 +37,7 @@ export function isFillerOrHiddenStory(story: LinkableStory | null | undefined): 
     title: story.title,
     excerpt: story.excerpt || '',
     content: story.content || '',
-  });
+  }, { forExistingLinks: true });
   return rejectReason !== null;
 }
 

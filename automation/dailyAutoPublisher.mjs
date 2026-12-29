@@ -689,7 +689,7 @@ Hard rules:
 - Bad title examples to avoid: "Luxury Travel Update for Travellers: Inside Abercrombie Kent", "Australia Airline Update for Travellers: years How", "Greece Accommodation Update for Travellers: Wyndham Watching".
 - Good title examples: "Abercrombie & Kent adds Patagonia small-group departures", "Qantas tweaks Sydney–Tokyo schedule for peak season", "Wyndham expands Greece hotel pipeline".
 - Excerpt: one useful sentence, 140–155 characters, unique to THIS story — say what changed and for whom. Never reuse a shared blurb like "Practical context for travellers checking bookings…".
-- Length: write 300 to 440 words across 4 to 6 substantial paragraphs (never fewer than 240 words — articles under 200 words will be rejected). Use concrete facts, dates, routes, and context from the source; never pad with fluff or clichés.
+- Length: write 260 to 380 words across 4 to 6 substantial paragraphs (never fewer than 220 words — articles under 200 words will be rejected). Use concrete facts, dates, routes, and context from the source; never pad with fluff or clichés.
 - Paragraphs: 4 to 6 substantial paragraphs with varied openings and sentence rhythm. Do NOT follow a fixed template every time. Mix news-first, context-first, or detail-first openings across stories.
 - Ban formula openings and clichés such as: "travellers are set to", "whether you are a seasoned traveller", "hidden gem", "must-visit", "paradise", "unforgettable experience", "in today's fast-paced world", "nestled in the heart of", "delve into", "game-changer", "seamless experience", "in conclusion".
 - Do not end with a generic wrap-up. Close with a concrete planning note, timing caveat, or booking implication when relevant. Do not tell readers to leave the site to "check the original source" or click through to another publication.
@@ -705,7 +705,7 @@ Return this JSON shape:
   "title": "complete natural editorial headline (50-95 chars, never cut off)",
   "excerpt": "useful meta description between 140 and 155 characters",
   "publishedAt": "${source.originalPublishedAt || new Date().toISOString()}",
-  "paragraphs": ["4 to 6 substantial human-sounding paragraphs totaling 300-440 words"],
+  "paragraphs": ["4 to 6 substantial human-sounding paragraphs totaling 260-380 words"],
   "category": "one exact category from the allowed list",
   "country": "best matching country or Global",
   "tags": ["5", "short", "tags"],
@@ -775,7 +775,7 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
         candidate.excerpt,
         ...candidateParagraphs
       ].join('\n');
-      if (hasEditorialNoteOrSourceReference([candidate.title, candidate.excerpt, ...candidateParagraphs].join('\n'))) {
+      if (hasEditorialNoteOrSourceReference(candidateText)) {
         previousError = 'Do not include any editorial note, source attribution, or URL in the title, excerpt, or paragraphs.';
         continue;
       }

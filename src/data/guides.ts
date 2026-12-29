@@ -34,10 +34,10 @@ export const SITE_PUBLISHER_SHORT_NOTE =
 export const EVERGREEN_GUIDES: TravelGuide[] = [
   {
     slug: 'australian-passport-costs-processing-renewal',
-    title: 'Australian Passport Guide: Fees, Processing Times and Renewal',
+    title: 'Australian Passport Guide: 2027 Fees, Processing Times and Renewal',
     shortTitle: 'Australian Passport Guide',
     description:
-      'Current Australian passport fees, routine and urgent processing timeframes, payment methods and renewal essentials verified against the Australian Passport Office.',
+      'Australian passport fees from 1 January 2027: A$438 for a 10-year adult passport and A$221 for a child passport. See 2026 fees, processing times and renewal details.',
     category: 'Travel Safety',
     destination: 'Australia',
     author: 'Global Travel Report',
@@ -47,42 +47,37 @@ export const EVERGREEN_GUIDES: TravelGuide[] = [
     keywords: [
       'passport',
       'passports',
-      'renewal',
-      'australia',
-      'australian',
-      'travel safety',
-      'international',
-      'visa',
-      'airport',
-      'departure',
     ],
     quickSummary: [
-      '10-year adult passport (aged 16+): A$422 (fees current as of 1 January 2026; check the Australian Passport Office before lodging in case of annual indexation).',
-      '5-year child passport (under 16) or optional 5-year senior adult passport (75+): A$213.',
+      '10-year adult passport (aged 16+): A$438 from 1 January 2027; A$422 for applications lodged and paid up to 31 December 2026.',
+      '5-year child passport (under 16) or optional 5-year senior adult passport (75+): A$221 from 1 January 2027; A$213 up to 31 December 2026.',
       'Routine processing: allow at least 6 weeks from lodgement and payment.',
-      'Faster options: Fast Track (5-day processing) adds A$107; Priority (2-day processing) adds A$308 — neither timeframe includes postage or delivery.',
+      'Faster options: Fast Track (5-day processing) and Priority (2-day processing) cost extra. Neither timeframe includes postage or delivery; confirm the current surcharge with the Australian Passport Office.',
     ],
     sections: [
       {
         id: 'passport-fees',
         heading: 'Australian passport application fees',
         paragraphs: [
-          'The Australian Passport Office sets standard application fees in Australian dollars. The figures below reflect the official fee schedule in effect as of 1 January 2026. Because fees are periodically indexed, confirm the current schedule on the Australian Passport Office website before lodging your application.',
+          'Passport application fees are set in Australian dollars. The 2027 fees below, published by Australian Government diplomatic posts, apply from 1 January 2027. The previous 2026 fees apply to applications lodged and paid up to 31 December 2026. The Government indexes passport fees annually, so confirm the fee with the Australian Passport Office when you lodge.',
         ],
         table: {
-          headers: ['Passport or service', 'Fee (AUD)'],
+          headers: ['Passport or service', 'From 1 January 2027 (AUD)', 'Until 31 December 2026 (AUD)'],
           rows: [
-            ['10-year validity Adult passport (aged 16 and over)', '$422'],
-            ['5-year validity Child passport (under 16)', '$213'],
-            ['5-year validity Adult passport (optional, aged 75 and over)', '$213'],
-            ['Replacement passport', '$265'],
-            ['Emergency passport overseas', '$265'],
-            ['Fast Track service (5-day processing)', '+$107'],
-            ['Priority service (2-day processing)', '+$308'],
-            ['Overseas surcharge — Adult passport', '+$189'],
-            ['Overseas surcharge — Child passport', '+$92'],
+            ['10-year validity Adult passport (aged 16 and over)', '$438', '$422'],
+            ['5-year validity Child passport (under 16)', '$221', '$213'],
+            ['5-year validity Adult passport (optional, aged 75 and over)', '$221', '$213'],
+            ['Replacement passport', '$275', '$265'],
+            ['Emergency passport overseas', '$275', '$265'],
+            ['Fast Track service (5-day processing)', 'Confirm with Australian Passport Office', '+$107'],
+            ['Priority service (2-day processing)', 'Confirm with Australian Passport Office', '+$308'],
+            ['Overseas surcharge — Adult passport', '+$196', '+$189'],
+            ['Overseas surcharge — Child passport', '+$96', '+$92'],
           ],
         },
+        bullets: [
+          'For 2027 applications made overseas, the official fee schedules list the lower overseas surcharge of A$96 for applicants aged 16 and 17.',
+        ],
       },
       {
         id: 'processing-times',
@@ -92,7 +87,7 @@ export const EVERGREEN_GUIDES: TravelGuide[] = [
           'The routine 6-week estimate includes up to 5 business days for a lodged application to reach the Australian Passport Office, up to 20 business days for processing, and up to 5 business days for postal delivery. Complex cases — such as child applications without full parental consent — are excluded from standard timeframes and can take longer.',
         ],
         bullets: [
-          'Fast Track (5-day processing, +A$107) and Priority (2-day processing, +A$308) timeframes do not include postage or delivery times.',
+          'Fast Track (5-day processing) and Priority (2-day processing) timeframes do not include postage or delivery times.',
           'Both faster timeframes start only once the Australian Passport Office has received all required identity and eligibility information.',
           'If you need to travel urgently for compassionate or compelling reasons (such as the death, serious illness or injury of an immediate family member), call the Australian Passport Office on 131 232 to arrange a passport office appointment and bring supporting evidence.',
           'If you are applying outside Australia, processing times vary by location; contact your nearest Australian embassy or consulate for local guidance.',
@@ -175,7 +170,7 @@ export const EVERGREEN_GUIDES: TravelGuide[] = [
         id: 'evoa-and-voa',
         heading: 'e-Visa on Arrival (e-VOA) and Visa on Arrival',
         paragraphs: [
-          'Australians visiting Bali for tourism, visiting family or friends, shopping or business meetings can use Indonesia’s e-Visa on Arrival (e-VOA) or obtain a regular Visa on Arrival (VOA) at designated international airports, seaports and land crossings. You cannot transit Indonesia without an e-VOA or VOA.',
+          'Australians visiting Bali for tourism, visiting family or friends, shopping or business meetings can use Indonesia’s e-Visa on Arrival (e-VOA) or obtain a regular Visa on Arrival (VOA) at designated international airports, seaports and land crossings. If you are connecting through Indonesia, check the visa requirements for your transit with Indonesian Immigration and your airline before travelling.',
         ],
         table: {
           headers: ['Requirement', 'Verified detail'],
@@ -240,7 +235,7 @@ export const EVERGREEN_GUIDES: TravelGuide[] = [
       'visa',
     ],
     quickSummary: [
-      'Visa-free entry: Australians can enter Thailand under a 30-day visa exemption for tourism and short-term business travel (Smartraveller notes a possible limit of 2 visa-free entries per calendar year without a justifiable reason).',
+      'Visa-free entry: Australians can enter Thailand under a 30-day visa exemption for tourism and short-term business travel. Australians entering through land borders may generally use this exemption no more than twice per calendar year.',
       'Thailand Digital Arrival Card (TDAC): mandatory within 3 days before arrival and completely free through the Thai Immigration Bureau website or official THIM app.',
       'Passport: must be valid for more than 6 months before entering Thailand.',
       'Supporting documents: be ready to show proof of accommodation, sufficient funds and an onward or return flight ticket.',
@@ -250,7 +245,7 @@ export const EVERGREEN_GUIDES: TravelGuide[] = [
         id: 'visa-exemption',
         heading: '30-day visa exemption for Australians',
         paragraphs: [
-          'Australian passport holders visiting Thailand for tourism or short-term business travel can enter under a 30-day visa exemption (visa-free entry). Smartraveller advises that travellers may be limited to 2 visa-free entries per calendar year unless they have a justifiable reason.',
+          'Australian passport holders visiting Thailand for tourism or short-term business travel can enter under a 30-day visa exemption (visa-free entry). The Tourism Authority of Thailand says travellers using the 30-day exemption at land-border immigration checkpoints may generally enter no more than twice per calendar year; Australia is not among the exempt nationalities listed. Smartraveller describes the possible two-entry limit more generally, so frequent visitors should confirm their situation with a Thai embassy or consulate. Thai immigration officers make the final entry decision.',
           'If you plan to stay longer than the visa-exempt period or are travelling for a purpose not covered by visa-free entry, apply in advance through the Official Thai E-Visa website. E-Visa applications must be lodged while you are outside Thailand; once approved, print the confirmation email to present to your airline and Thai immigration.',
         ],
       },
@@ -301,6 +296,16 @@ export function getGuideBySlug(slug: string): TravelGuide | undefined {
   return EVERGREEN_GUIDES.find((guide) => guide.slug === slug);
 }
 
+const GUIDE_TOPIC_PATTERNS: Record<string, RegExp> = {
+  'australian-passport-costs-processing-renewal': /\bpassports?\b/i,
+  'bali-entry-rules-for-australians': /\b(?:bali|balinese|indonesia|indonesian|denpasar|ubud|seminyak|canggu|lombok|jakarta)\b/i,
+  'thailand-entry-rules-for-australians': /\b(?:thailand|thai|bangkok|phuket|chiang\s+mai|chiang\s+rai|koh\s+samui|krabi|pattaya|suvarnabhumi|don\s+mueang|tdac)\b/i,
+};
+
+// Passport stories specifically about another country's passport are not a match
+// unless they also refer to Australia.
+const FOREIGN_PASSPORT = /\b(?:us|u\.s\.|american|united\s+states|british|uk|canadian|indian|chinese|japanese|eu|european|new\s+zealand|singaporean)\s+passports?\b/i;
+
 export function getMatchingGuidesForStory(
   story: {
     title?: string;
@@ -310,33 +315,30 @@ export function getMatchingGuidesForStory(
   },
   maxGuides = 2
 ): TravelGuide[] {
-  const haystack = [
-    story.title || '',
-    story.category || '',
-    story.country || '',
-    ...(story.tags || []),
-  ]
-    .join(' ')
-    .toLowerCase();
-
-  const catCountry = [story.category || '', story.country || ''].join(' ');
+  const title = story.title || '';
+  const country = story.country || '';
+  const tags = (story.tags || []).join(' ');
+  const isPassport = 'australian-passport-costs-processing-renewal';
 
   const scored = EVERGREEN_GUIDES.map((guide) => {
+    const pattern = GUIDE_TOPIC_PATTERNS[guide.slug];
     let score = 0;
-    const destLower = guide.destination.toLowerCase();
-    if (story.country && story.country.toLowerCase().includes(destLower) && destLower !== 'australia') {
-      score += 6;
-    }
-    for (const kw of guide.keywords) {
-      if (haystack.includes(kw)) {
-        score += kw.length >= 6 ? 3 : 2;
+    if (!pattern) return { guide, score };
+
+    if (pattern.test(title)) score += 6;
+
+    if (guide.slug === isPassport) {
+      // Require a passport-specific topic; generic words such as airport or visa are not enough.
+      if (score === 0 && (story.tags || []).some((tag) => /^\s*(?:australian\s+)?passports?\s*$/i.test(tag))) {
+        score += 4;
       }
-    }
-    if (
-      guide.slug === 'australian-passport-costs-processing-renewal' &&
-      /air travel|travel safety|travel news|destinations|australia/i.test(catCountry)
-    ) {
-      score += 1;
+      if (score > 0 && FOREIGN_PASSPORT.test(title) && !/\b(?:australia|australian|aussies?)\b/i.test(title)) {
+        score = 0;
+      }
+    } else {
+      const destination = guide.destination.toLowerCase();
+      if (country.toLowerCase().split(/[^a-z]+/).includes(destination)) score += 5;
+      if (pattern.test(tags)) score += 3;
     }
     return { guide, score };
   })

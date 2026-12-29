@@ -89,7 +89,7 @@ export default function AboutPage() {
           <Link href="/guides" className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm transition-colors hover:bg-[#F8F5EC]">
             <h2 className="text-lg font-bold text-[#19273A]">Practical guides</h2>
             <p className="mt-2 text-sm leading-6 text-gray-600">
-              Read fact-checked passport, Bali and Thailand entry guides for Australian travellers.
+              Read passport, Bali and Thailand entry guides for Australian travellers, checked against official sources.
             </p>
           </Link>
           <Link href="/why-trust-us" className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm transition-colors hover:bg-[#F8F5EC]">

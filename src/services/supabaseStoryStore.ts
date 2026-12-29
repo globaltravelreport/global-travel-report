@@ -812,7 +812,8 @@ export class SupabaseStoryStore {
           story: { slug: string; category: string; country: string },
           limit = 3
         ): Promise<Story[]> {
-          const fetchLimit = String(Math.max(limit * 3, 12));
+          // Only fetch the columns needed to filter and display related stories.
+          const relatedSelect = 'id,slug,title,excerpt,category,country,image_url,image_alt,word_count,published_at,status';
           const qualityFilter = {
             status: 'eq.published',
             word_count: 'gte.180',
@@ -820,13 +821,12 @@ export class SupabaseStoryStore {
             content: 'not.ilike.*Early reporting points to key supplier moves*',
             slug: `neq.${story.slug}`,
             order: 'published_at.desc.nullslast',
-            limit: fetchLimit,
           };
 
           const collectClean = (rows: SupabaseStoryRow[], acc: Story[], seen: Set<string>) => {
             for (const row of rows) {
               if (!row.slug || seen.has(row.slug)) continue;
-              if (isThinOrFormulaCopy({ title: row.title, excerpt: row.excerpt || '', content: row.content || '' })) {
+              if (isThinOrFormulaCopy({ title: row.title, excerpt: row.excerpt || '', content: row.content || '' }, { forExistingLinks: true })) {
                 continue;
               }
               seen.add(row.slug);
@@ -840,8 +840,9 @@ export class SupabaseStoryStore {
 
           const rows = await this.request<SupabaseStoryRow[]>('stories', {
             query: {
-              select: STORY_LIST_SELECT,
+              select: relatedSelect,
               ...qualityFilter,
+              limit: String(limit + 3),
               category: `eq.${story.category}`,
               country: `eq.${story.country}`,
             },
@@ -852,8 +853,9 @@ export class SupabaseStoryStore {
 
           const byCat = await this.request<SupabaseStoryRow[]>('stories', {
             query: {
-              select: STORY_LIST_SELECT,
+              select: relatedSelect,
               ...qualityFilter,
+              limit: String(limit + 6),
               category: `eq.${story.category}`,
             },
             cache: 'public',
@@ -863,8 +865,9 @@ export class SupabaseStoryStore {
 
           const recent = await this.request<SupabaseStoryRow[]>('stories', {
             query: {
-              select: STORY_LIST_SELECT,
+              select: relatedSelect,
               ...qualityFilter,
+              limit: String(limit + 6),
             },
             cache: 'public',
           });
