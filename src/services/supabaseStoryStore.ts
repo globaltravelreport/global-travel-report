@@ -789,6 +789,23 @@ export class SupabaseStoryStore {
     });
   }
 
+  public static async queuePartialPublishingRetry(jobId: string, result: unknown): Promise<void> {
+    await this.request('story_generation_jobs', {
+      method: 'PATCH',
+      body: {
+        status: 'retry',
+        result,
+        finished_at: new Date().toISOString(),
+        locked_by: null,
+        locked_at: null
+      },
+      query: {
+        id: `eq.${jobId}`,
+        status: 'eq.running'
+      }
+    });
+  }
+
   public static async failStoryGenerationJob(job: StoryGenerationJob, error: unknown): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
     const shouldRetry = job.attempts < job.max_attempts;

@@ -7,6 +7,7 @@ jest.mock('@/src/services/supabaseStoryStore', () => ({
     claimStoryGenerationJob: jest.fn(),
     enqueueStoryGenerationJob: jest.fn(),
     failStoryGenerationJob: jest.fn(),
+    completeStoryGenerationJob: jest.fn(),
     getLatestStoryGenerationJobs: jest.fn(),
     getLatestPipelineRuns: jest.fn(),
   },
@@ -93,5 +94,40 @@ describe.each(routes)('%s cron route: success flag fails closed', (_name, handle
     const res = await handler(new NextRequest(`https://www.globaltravelreport.com${path}`));
     expect(res.status).toBe(401);
     expect(processJob).not.toHaveBeenCalled();
+  });
+});
+
+describe('daily publisher and an unfinished previous-day retry', () => {
+  const originalSecret = process.env.CRON_SECRET;
+  beforeEach(() => {
+    jest.resetAllMocks();
+    process.env.CRON_SECRET = SECRET;
+    store.isConfigured.mockReturnValue(true);
+  });
+  afterAll(() => {
+    if (originalSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = originalSecret;
+  });
+
+  it('closes the old retry and runs a new daily job', async () => {
+    const oldJob = {
+      id: 'old-retry',
+      result: { partialRetry: { startedAt: '2020-01-01T00:00:00.000Z' } },
+    };
+    const todayJob = { id: 'today-job' };
+    store.claimStoryGenerationJob
+      .mockResolvedValueOnce(oldJob as never)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(todayJob as never);
+    processJob.mockResolvedValue({ success: true, outcome: 'success' } as never);
+
+    const body = await (await dailyGet(authedRequest('/api/cron/dailyAutoPublisher'))).json();
+    expect(store.completeStoryGenerationJob).toHaveBeenCalledWith(
+      'old-retry', expect.objectContaining({ partialRetrySkipped: 'retry-expired' })
+    );
+    expect(store.enqueueStoryGenerationJob).toHaveBeenCalledTimes(1);
+    expect(processJob).toHaveBeenCalledTimes(1);
+    expect(processJob).toHaveBeenCalledWith(todayJob);
+    expect(body.jobId).toBe('today-job');
   });
 });

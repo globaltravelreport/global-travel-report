@@ -269,6 +269,58 @@ export function isThinOrFormulaCopy(
   return null;
 }
 
+const MILITARY_SUBJECT_PATTERNS: RegExp[] = [
+  /\ba-10\b/i,
+  /\bfighter[ -](?:jets?|aircraft|planes?)\b/i,
+  /\b(?:combat|military|attack)[ -](?:aircraft|jets?|planes?|helicopters?|weapons?|radar planes?)\b/i,
+  /\bair[ -]forces?\b/i,
+  /\bpentagon\b/i,
+  /\b(?:missiles?|artillery|warships?|warplanes?|stealth bombers?)\b/i,
+  /\brounds per minute\b/i,
+  /\bcombat operations?\b/i,
+  /\bmilitary\b/i
+];
+
+const TRAVELLER_IMPACT = /\b(?:airlines?|airports?|passengers?|travell?ers?|travell?ing|tourists?|tourism|tours?|visitors?|museums?|air[ -]?shows?|memorials?|heritage|airspace|commercial flights?|cruises?|hotels?|discounts?)\b/i;
+
+/** New-publication check only: military equipment coverage without a travel impact. */
+export function isNonTravelMilitaryStory(input: { title?: string; content?: string } | null | undefined): boolean {
+  const title = stripTags(input?.title || '');
+  const content = stripTags(input?.content || '');
+  const all = `${title}\n${content}`;
+  const titleIsMilitary = MILITARY_SUBJECT_PATTERNS.some((pattern) => pattern.test(title));
+  const militarySignals = MILITARY_SUBJECT_PATTERNS.filter((pattern) => pattern.test(all)).length;
+  if (!titleIsMilitary && militarySignals < 3) return false;
+  return !TRAVELLER_IMPACT.test(all);
+}
+
+/**
+ * Detects numbered list headlines whose body explicitly leaves some promised
+ * items unnamed, e.g. "These neighbourhoods, along with five others".
+ */
+export function hasIncompleteListicle(input: { title?: string; excerpt?: string; content?: string } | null | undefined): boolean {
+  const title = stripTags(input?.title || '');
+  const body = `${stripTags(input?.excerpt || '')}\n${stripTags(input?.content || '')}`;
+  const numbered = /^(?:the\s+)?(?:top\s+)?(?:\d{1,2}|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty)\s+(.{0,100})/i.exec(title);
+  if (!numbered) return false;
+
+  const listLike =
+    /\b(?:top|best|coolest|safest|greatest|hottest|cheapest|finest|favourite|favorite|undiscovered|forgotten|hidden|beautiful|amazing|essential)\b/i.test(title) ||
+    /\b(?:to visit|to see|to try|to know|you should|worth visiting|tips|reasons|ways|things to do)\b/i.test(title);
+  if (!listLike) return false;
+
+  const count = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many|a few)';
+  const omitted = new RegExp(
+    `\\b(?:along with|alongside|as well as|plus|and|among)\\s+(?:(?:the|another)\\s+)?${count}\\s+others?\\b`,
+    'i'
+  );
+  const omittedNamed = new RegExp(
+    `\\b(?:along with|alongside|as well as|plus|and)\\s+(?:(?:the|another)\\s+)?${count}\\s+other\\s+(?:neighbou?rhoods|destinations|places|cities|towns|hotels|resorts|islands|beaches|countries|attractions|restaurants|spots)\\b`,
+    'i'
+  );
+  return omitted.test(body) || omittedNamed.test(body);
+}
+
 /**
  * Escapes raw control characters inside JSON string literals and strips
  * trailing commas before '}' or ']' so minor LLM formatting slips still parse.
