@@ -117,7 +117,7 @@ const StoryCardComponent = ({ story, className }: StoryCardProps) => {
     };
 
     // Get the category or use 'General' as default
-    const category = story.category.split(',')[0].trim();
+    const category = (typeof story.category === 'string' ? story.category : '').split(',')[0].trim() || 'General';
     const imageArray = defaultImages[category] || defaultImages['General'];
 
     // Create a more unique hash using story ID, slug, and title
@@ -376,7 +376,7 @@ const StoryCardComponent = ({ story, className }: StoryCardProps) => {
           <div className="flex items-center justify-between mt-4">
             <div className="flex items-center gap-2 text-xs text-gray-500">
               <FreshnessIndicator
-                publishedDate={typeof story.publishedAt === 'string' ? story.publishedAt : story.publishedAt.toISOString()}
+                publishedDate={typeof story.publishedAt === 'string' ? story.publishedAt : story.publishedAt instanceof Date && !Number.isNaN(story.publishedAt.getTime()) ? story.publishedAt.toISOString() : ''}
                 updatedDate={'updatedAt' in story && story.updatedAt ? (typeof story.updatedAt === 'string' ? story.updatedAt : story.updatedAt.toISOString()) : undefined}
                 size="sm"
               />
@@ -396,7 +396,7 @@ const StoryCardComponent = ({ story, className }: StoryCardProps) => {
             )}
           </div>
 
-          {story.tags && story.tags.length > 0 && (
+          {Array.isArray(story.tags) && story.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-4 mt-4 border-t border-gray-100">
               {story.tags.slice(0, 3).map((tag) => (
                 <span key={tag} className="inline-flex items-center rounded-full bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600">

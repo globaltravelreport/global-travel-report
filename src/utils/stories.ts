@@ -361,6 +361,16 @@ export const getStoriesByTag = memoizeMultiArg(
   }
 );
 
+function searchText(value: unknown): string {
+  return typeof value === 'string' ? value.toLowerCase() : '';
+}
+
+function searchTags(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((tag): tag is string => typeof tag === 'string').map(tag => tag.toLowerCase())
+    : [];
+}
+
 /**
  * Search stories with multiple criteria
  * @param stories - Array of stories to search
@@ -375,16 +385,16 @@ export const searchStories = memoizeMultiArg(
     options: PaginationOptions = { page: 1, limit: 10 }
   ): PaginationResult<Story> => {
     // Apply all search filters
-    let filteredStories = Array.isArray(stories) ? [...stories] : [];
+    let filteredStories = Array.isArray(stories) ? stories.filter(story => story !== null && story !== undefined) : [];
 
-    // Text search (case insensitive)
+    // Text search (case insensitive). Slim search cards omit the full article body.
     if (params.query) {
-      const query = params.query.toLowerCase();
+      const query = searchText(params.query);
       filteredStories = filteredStories.filter(story =>
-        story.title.toLowerCase().includes(query) ||
-        story.excerpt.toLowerCase().includes(query) ||
-        story.content.toLowerCase().includes(query) ||
-        story.tags.some(tag => tag.toLowerCase().includes(query))
+        searchText(story.title).includes(query) ||
+        searchText(story.excerpt).includes(query) ||
+        searchText(story.content).includes(query) ||
+        searchTags(story.tags).some(tag => tag.includes(query))
       );
     }
 
@@ -392,7 +402,7 @@ export const searchStories = memoizeMultiArg(
     if (params.category) {
       const category = params.category;
       filteredStories = filteredStories.filter(story => {
-        return categoryMatches(story.category, category) || categoryMatches(story.type, category);
+        return categoryMatches(searchText(story.category), category) || categoryMatches(searchText(story.type), category);
       });
     }
 
@@ -400,7 +410,7 @@ export const searchStories = memoizeMultiArg(
     if (params.country) {
       const country = params.country;
       filteredStories = filteredStories.filter(story =>
-        story.country.toLowerCase() === country.toLowerCase()
+        typeof story.country === 'string' && story.country.toLowerCase() === searchText(country)
       );
     }
 
@@ -408,7 +418,7 @@ export const searchStories = memoizeMultiArg(
     if (params.tag) {
       const tag = params.tag;
       filteredStories = filteredStories.filter(story =>
-        story.tags.some(storyTag => storyTag.toLowerCase() === tag.toLowerCase())
+        searchTags(story.tags).some(storyTag => storyTag === searchText(tag))
       );
     }
 
@@ -419,6 +429,7 @@ export const searchStories = memoizeMultiArg(
         : new Date(params.fromDate);
 
       filteredStories = filteredStories.filter(story => {
+        if (!story.publishedAt) return false;
         const storyDate = story.publishedAt instanceof Date
           ? story.publishedAt
           : new Date(story.publishedAt);
@@ -433,6 +444,7 @@ export const searchStories = memoizeMultiArg(
         : new Date(params.toDate);
 
       filteredStories = filteredStories.filter(story => {
+        if (!story.publishedAt) return false;
         const storyDate = story.publishedAt instanceof Date
           ? story.publishedAt
           : new Date(story.publishedAt);
@@ -467,7 +479,7 @@ export const searchStories = memoizeMultiArg(
       const params = args[1] as StorySearchParams;
       const options = args[2] as PaginationOptions;
       return JSON.stringify({
-        storyIds: Array.isArray(stories) ? stories.map((s: Story) => s.id) : [],
+        storyIds: Array.isArray(stories) ? stories.map((s: Story) => s?.id) : [],
         params,
         options
       });

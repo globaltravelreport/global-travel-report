@@ -118,6 +118,8 @@ export function FreshnessIndicator({
     }
   };
   
+  if (Number.isNaN(date.getTime())) return null;
+
   // Format the date for display
   const formattedDate = format(date, 'd MMMM yyyy');
   
