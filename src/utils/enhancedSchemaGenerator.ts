@@ -25,7 +25,7 @@ export function generateEnhancedNewsArticleSchema(story: Story, siteUrl: string 
 
   const imageUrl = story.imageUrl?.startsWith('http')
     ? story.imageUrl
-    : `${canonicalSiteUrl}${story.imageUrl || '/images/default-story.jpg'}`;
+    : `${canonicalSiteUrl}${story.imageUrl || '/images/fallback.jpg'}`;
 
   // --- AI-Entity: Generate rich keywords from category, country, and title words ---
   // Extract meaningful words from the title (filter common stop words)
@@ -172,7 +172,7 @@ export function generateEnhancedTravelDestinationSchema(story: Story, siteUrl: s
       '@type': 'ImageObject',
       'url': story.imageUrl?.startsWith('http')
         ? story.imageUrl
-        : `${canonicalSiteUrl}${story.imageUrl || '/images/default-story.jpg'}`,
+        : `${canonicalSiteUrl}${story.imageUrl || '/images/fallback.jpg'}`,
       'width': 1200,
       'height': 630,
       'caption': `Travel guide to ${story.country}`,

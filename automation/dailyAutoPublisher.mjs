@@ -30,7 +30,9 @@ import {
   isFormulaFallbackTitle,
   isThinOrFormulaCopy,
   hasEditorialNoteOrSourceReference,
-  scoreAustralianRelevance
+  scoreAustralianRelevance,
+  isNonTravelMilitaryStory,
+  hasIncompleteListicle
 } from '../src/utils/publisherQuality.ts';
 
 dotenv.config({ path: '.env.local' });
@@ -678,6 +680,8 @@ Hard rules:
 - If the source text does not support a detail, omit it.
 - The source has already passed the minimum quality check. Do not reject normal travel news, aviation, cruise, hotel, destination, travel technology, travel safety or travel industry stories.
 - Return "status": "accepted" unless the source is unrelated to travel or impossible to understand.
+- Aviation is relevant when it concerns airlines, airports, passengers or travellers. Reject military aircraft, weapons and combat stories unless they directly affect travellers or concern a travel attraction, such as a museum or air show.
+- If the title promises a numbered list, name every item in the article. If the available source or word limit cannot cover every item, use a headline about the specific places or items covered, without a numbered-list promise. The excerpt must match what the article actually covers.
 - Use Australian English (favourite, organise, travelling, harbour).
 - Write every sentence in your own words. Do not copy any sentence of eight or more words from the source text into the excerpt or paragraphs; restructure the wording while keeping the facts.
 - Voice: practical, warm, clear, confident editorial desk — never salesy, breathless, or robotic.
@@ -688,7 +692,8 @@ Hard rules:
 - Title: complete, natural editorial headline (50 to 95 characters, never cut off mid-phrase). Must name the operator, place, or concrete change from the source. Never use "Update for Travellers" or category-only headlines.
 - Bad title examples to avoid: "Luxury Travel Update for Travellers: Inside Abercrombie Kent", "Australia Airline Update for Travellers: years How", "Greece Accommodation Update for Travellers: Wyndham Watching".
 - Good title examples: "Abercrombie & Kent adds Patagonia small-group departures", "Qantas tweaks Sydney–Tokyo schedule for peak season", "Wyndham expands Greece hotel pipeline".
-- Excerpt: one useful sentence, 140–155 characters, unique to THIS story — say what changed and for whom. Never reuse a shared blurb like "Practical context for travellers checking bookings…".
+- Excerpt: one complete, grammatically finished sentence, up to 155 characters, unique to THIS story — say what changed and for whom. Never cut the excerpt off mid-sentence. Never reuse a shared blurb like "Practical context for travellers checking bookings…".
+- Match the article's tense and status in both the headline and excerpt: if a service, train, flight, hotel, attraction or rule is planned, announced, under construction or opening on a future date, do not describe it as already open, operating or connecting cities today.
 - Length: write 260 to 380 words across 4 to 6 substantial paragraphs (never fewer than 220 words — articles under 200 words will be rejected). Use concrete facts, dates, routes, and context from the source; never pad with fluff or clichés.
 - Paragraphs: 4 to 6 substantial paragraphs with varied openings and sentence rhythm. Do NOT follow a fixed template every time. Mix news-first, context-first, or detail-first openings across stories.
 - Ban formula openings and clichés such as: "travellers are set to", "whether you are a seasoned traveller", "hidden gem", "must-visit", "paradise", "unforgettable experience", "in today's fast-paced world", "nestled in the heart of", "delve into", "game-changer", "seamless experience", "in conclusion".
@@ -722,6 +727,9 @@ ${truncate(source.content, 3200)}`;
 }
 
 async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIME_MS) {
+  if (isNonTravelMilitaryStory(source)) {
+    return { status: 'rejected', reason: 'non-travel-military-story' };
+  }
   if (wordCount(source.content) < MIN_SOURCE_WORDS) {
     return {
       status: 'rejected',
@@ -794,6 +802,15 @@ async function rewriteSource(source, deadline = Date.now() + MAX_PIPELINE_RUNTIM
         excerpt: String(candidate.excerpt),
         content: candidateParagraphs.join('\n')
       });
+      if (hasIncompleteListicle({
+        title: String(candidate.title),
+        excerpt: String(candidate.excerpt),
+        content: candidateParagraphs.join('\n')
+      })) {
+        previousError = 'incomplete-listicle: Name every item promised by the numbered headline, or change the title and excerpt to describe only the specific items covered.';
+        continue;
+      }
+
       if (formulaReason) {
         previousError = `Copy failed editorial quality check (${formulaReason}). Write a complete news headline naming the operator/place/change and original article prose.`;
         continue;
@@ -973,6 +990,12 @@ function buildStory(source, rewrite, image) {
     return { story: null, validationError };
   };
 
+  if (isNonTravelMilitaryStory(source) || isNonTravelMilitaryStory(rewrite)) {
+    return fail('validation-failed:non-travel-military-story', 'military story without travel relevance');
+  }
+  if (hasIncompleteListicle(rewrite)) {
+    return fail('validation-failed:incomplete-listicle', 'numbered headline omits promised items');
+  }
   if (!rewrite.title || rewrite.title.length < 20) {
     return fail('validation-failed:title-too-short', 'title too short or missing');
   }
@@ -1152,7 +1175,8 @@ async function processCandidate(
   };
 }
 
-async function runDailyAutomation() {
+/** @param {{ target: number, published: number, previousSourceUrls: string[] } | null} retry */
+async function runDailyAutomation(retry = null) {
   validateEnvironment();
 
   const deadline = Date.now() + MAX_PIPELINE_RUNTIME_MS;
@@ -1183,8 +1207,13 @@ async function runDailyAutomation() {
     }
   };
 
+  let runTarget = MAX_STORIES_PER_RUN;
+  if (retry && (!AUTO_PUBLISH_STORIES || !SupabaseStoryStore.isConfigured())) {
+    throw new Error('Partial publishing retry requires published mode and Supabase');
+  }
+
   console.log('Starting Global Travel Report daily story pipeline');
-  console.log(`Mode: ${result.mode} (target: ${MAX_STORIES_PER_RUN}, concurrency: ${PUBLISHER_CONCURRENCY})`);
+  console.log(`Mode: ${result.mode} (target: ${runTarget}, concurrency: ${PUBLISHER_CONCURRENCY})`);
 
   const repairedStories = await repairPublishedFallbackStories();
   if (repairedStories > 0) {
@@ -1213,7 +1242,35 @@ async function runDailyAutomation() {
   result.feedFailures = failures;
   result.candidatesFound = candidates.length;
 
-  const recentStories = await db.getAllStories();
+  const loadedStories = await db.getAllStories();
+  let recentStories = loadedStories;
+  if (retry) {
+    // Refresh immediately before selecting candidates and include hidden stories for deduplication.
+    const start = new Date(startedAt);
+    start.setUTCHours(0, 0, 0, 0);
+    const retryStories = await SupabaseStoryStore.getPublishedStories({
+      publishedAfter: start.toISOString(),
+      cache: 'none'
+    });
+    if (!Array.isArray(retryStories)) {
+      throw new Error('Could not refresh today’s stories for publishing retry');
+    }
+    const automatedToday = retryStories.filter((story) => String(story.id || '').startsWith('rss-')).length;
+    runTarget = Math.min(MAX_STORIES_PER_RUN, retry.target) - Math.max(retry.published, automatedToday);
+    if (runTarget <= 0) {
+      return {
+        ...result,
+        success: true,
+        outcome: 'success',
+        finishedAt: new Date().toISOString(),
+        skippedRetry: 'daily-target-reached',
+        summary: { ...result.summary, target: 0, outcome: 'success' }
+      };
+    }
+    const merged = new Map(loadedStories.map((story) => [story.id, story]));
+    for (const story of retryStories) merged.set(story.id, story);
+    recentStories = [...merged.values()];
+  }
   const existingSourceUrls = new Set(recentStories.map((story) => story.sourceUrl).filter(Boolean));
   const existingContentHashes = new Set(recentStories.map((story) => story.contentHash).filter(Boolean));
   const existingSlugs = new Set(recentStories.map((story) => story.slug).filter(Boolean));
@@ -1223,12 +1280,16 @@ async function runDailyAutomation() {
       !existingContentHashes.has(candidateHash) &&
       !existingSlugs.has(slugify(candidate.title));
   });
-  const selected = selectDiverseCandidates(unseenCandidates, MAX_CANDIDATES_TO_REVIEW);
+  const previousUrls = new Set(retry?.previousSourceUrls || []);
+  const travelCandidates = unseenCandidates.filter((candidate) =>
+    !isNonTravelMilitaryStory(candidate) && !previousUrls.has(candidate.sourceUrl)
+  );
+  const selected = selectDiverseCandidates(travelCandidates, MAX_CANDIDATES_TO_REVIEW);
 
   const waveOutcome = await runCandidateWaves({
     candidates: selected,
     recentStories,
-    targetCount: MAX_STORIES_PER_RUN,
+    targetCount: runTarget,
     concurrency: PUBLISHER_CONCURRENCY,
     deadline,
     minTimeForAiRewriteMs: MIN_TIME_FOR_AI_REWRITE_MS,

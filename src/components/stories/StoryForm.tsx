@@ -74,7 +74,7 @@ export function StoryForm() {
       setRecaptchaToken('')
       formStartedAt.current = Date.now()
     } catch (err) {
-      setError('Something went wrong. Please try again.')
+      setError(err instanceof Error && err.message ? err.message : 'Something went wrong. Please try again.')
       setStatus('error')
     }
   }

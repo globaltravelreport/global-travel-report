@@ -45,7 +45,7 @@ export function generateNewsArticleSchema(story: Story, siteUrl: string = 'https
 
   const imageUrl = story.imageUrl?.startsWith('http')
     ? story.imageUrl
-    : `${siteUrl}${story.imageUrl || '/images/default-story.jpg'}`;
+    : `${siteUrl}${story.imageUrl || '/images/fallback.jpg'}`;
 
   // Get category information if available
   const categorySlug = normalizeCategorySlug(story.category);
@@ -119,7 +119,7 @@ export function generateArticleSchema(story: Story, siteUrl: string = 'https://w
 
   const imageUrl = story.imageUrl?.startsWith('http')
     ? story.imageUrl
-    : `${siteUrl}${story.imageUrl || '/images/default-story.jpg'}`;
+    : `${siteUrl}${story.imageUrl || '/images/fallback.jpg'}`;
 
   // Get category information if available
   const categorySlug = normalizeCategorySlug(story.category);
@@ -182,7 +182,7 @@ export function generateTravelDestinationSchema(story: Story, siteUrl: string = 
 
   const imageUrl = story.imageUrl?.startsWith('http')
     ? story.imageUrl
-    : `${siteUrl}${story.imageUrl || '/images/default-story.jpg'}`;
+    : `${siteUrl}${story.imageUrl || '/images/fallback.jpg'}`;
 
   // Get category information if available
   const categorySlug = normalizeCategorySlug(story.category);

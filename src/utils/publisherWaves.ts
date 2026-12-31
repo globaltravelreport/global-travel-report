@@ -54,8 +54,8 @@ function countWords(value = ''): number {
 }
 
 /**
- * Processes candidates in bounded parallel waves so multi-story runs finish well
- * within Vercel's 60s Hobby limit without over-publishing or breaking diversity.
+ * Starts a replacement as soon as a candidate finishes, without waiting for the
+ * rest of its wave. Concurrency, daily limits and diversity checks remain bounded.
  */
 export async function runCandidateWaves<T extends WaveCandidate = WaveCandidate>({
   candidates,
@@ -84,27 +84,38 @@ export async function runCandidateWaves<T extends WaveCandidate = WaveCandidate>
   };
   let producedCount = 0;
   let cursor = 0;
+  let stoppedForTime = false;
   const maxConcurrency = Math.max(1, concurrency);
 
-  while (producedCount < targetCount && cursor < candidates.length) {
-    if (now() + minTimeForAiRewriteMs > deadline) {
-      processed.push({
-        status: 'stopped',
-        reason: 'time-budget-exhausted',
-        message: 'Stopped before the next candidate wave so the Vercel function could finish cleanly.'
-      });
-      break;
-    }
+  type Settled =
+    | { ok: true; source: T; item: WaveProcessedItem }
+    | { ok: false; source: T; error: string };
+  type ActiveTask = {
+    placeholder: Story;
+    promise: Promise<{ task: ActiveTask; entry: Settled }>;
+    done?: Settled;
+  };
+  const active: ActiveTask[] = [];
 
-    const remainingNeeded = targetCount - producedCount;
-    const waveSize = Math.min(maxConcurrency, remainingNeeded);
-    const wave: T[] = [];
-    const wavePlaceholders: Story[] = [];
-    const nowDate = new Date(now());
+  while (true) {
+    while (
+      active.length < maxConcurrency &&
+      producedCount + active.length < targetCount &&
+      cursor < candidates.length &&
+      !stoppedForTime
+    ) {
+      if (now() + minTimeForAiRewriteMs > deadline) {
+        stoppedForTime = true;
+        break;
+      }
 
-    while (wave.length < waveSize && cursor < candidates.length) {
       const candidate = candidates[cursor++];
-      const preCheck = checkStoryDiversity(candidate, [...recentStories, ...wavePlaceholders], nowDate);
+      const nowDate = new Date(now());
+      const preCheck = checkStoryDiversity(
+        candidate,
+        [...recentStories, ...active.map((task) => task.placeholder)],
+        nowDate
+      );
       if (!preCheck.allowed) {
         const sourceWordCount = countWords(candidate.content);
         if (sourceWordCount >= minSourceWords) summary.eligibleCandidates++;
@@ -120,8 +131,7 @@ export async function runCandidateWaves<T extends WaveCandidate = WaveCandidate>
         continue;
       }
 
-      wave.push(candidate);
-      wavePlaceholders.push({
+      const placeholder: Story = {
         id: candidate.id || `placeholder-${cursor}`,
         slug: `placeholder-${cursor}`,
         title: candidate.title,
@@ -135,29 +145,45 @@ export async function runCandidateWaves<T extends WaveCandidate = WaveCandidate>
         editorsPick: false,
         publishedAt: nowDate.toISOString(),
         processedAt: nowDate.toISOString()
-      });
+      };
+
+      const task = { placeholder } as ActiveTask;
+      let started: Promise<WaveProcessedItem>;
+      try {
+        started = processOne(candidate, recentStories, deadline);
+      } catch (error) {
+        started = Promise.reject(error);
+      }
+      task.promise = Promise.resolve(started).then(
+        (item): { task: ActiveTask; entry: Settled } => {
+          const entry: Settled = { ok: true, source: candidate, item };
+          task.done = entry;
+          return { task, entry };
+        },
+        (error): { task: ActiveTask; entry: Settled } => {
+          const entry: Settled = {
+            ok: false,
+            source: candidate,
+            error: error instanceof Error ? error.message : String(error)
+          };
+          task.done = entry;
+          return { task, entry };
+        }
+      );
+      active.push(task);
     }
 
-    if (wave.length === 0) {
+    if (active.length === 0) {
       break;
     }
 
-    const waveResults = await Promise.all(
-      wave.map(async (source) => {
-        try {
-          const item = await processOne(source, recentStories, deadline);
-          return { ok: true as const, source, item };
-        } catch (error) {
-          return {
-            ok: false as const,
-            source,
-            error: error instanceof Error ? error.message : String(error)
-          };
-        }
-      })
-    );
+    await Promise.race(active.map((task) => task.promise));
+    const completed = active
+      .filter((task) => task.done)
+      .map((task) => ({ task, entry: task.done as Settled }));
 
-    for (const entry of waveResults) {
+    for (const { task, entry } of completed) {
+      active.splice(active.indexOf(task), 1);
       summary.reviewedCandidates++;
 
       if (!entry.ok) {
@@ -186,8 +212,8 @@ export async function runCandidateWaves<T extends WaveCandidate = WaveCandidate>
           summary.rejected++;
           processed.push({
             status: 'rejected',
-            title: item.story.title,
-            sourceUrl: item.sourceUrl,
+            title: item.story.title || entry.source.title,
+            sourceUrl: item.sourceUrl || entry.source.sourceUrl,
             sourceWordCount: item.sourceWordCount,
             reason: finalDiversity.reason
           });
@@ -199,8 +225,7 @@ export async function runCandidateWaves<T extends WaveCandidate = WaveCandidate>
             await persistStory(item.story);
           }
           const finalStatus = mode === 'publish' ? 'published' : 'draft';
-          const finalItem: WaveProcessedItem = { ...item, status: finalStatus };
-          processed.push(finalItem);
+          processed.push({ ...item, status: finalStatus });
           recentStories.push(item.story);
           producedCount++;
           if (finalStatus === 'published') summary.published++;
@@ -222,6 +247,14 @@ export async function runCandidateWaves<T extends WaveCandidate = WaveCandidate>
       if (item.status === 'rejected') summary.rejected++;
       if (item.status === 'failed') summary.failed++;
     }
+  }
+
+  if (stoppedForTime && producedCount < targetCount) {
+    processed.push({
+      status: 'stopped',
+      reason: 'time-budget-exhausted',
+      message: 'Stopped before the next candidate wave so the Vercel function could finish cleanly.'
+    });
   }
 
   summary.outcome = computePipelineRunOutcome({

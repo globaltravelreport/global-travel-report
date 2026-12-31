@@ -29,6 +29,25 @@ async function enqueueDailyPublisherJob(triggeredBy: string) {
   const workerId = `${triggeredBy}-${Date.now()}`;
   let job = await SupabaseStoryStore.claimStoryGenerationJob(workerId);
 
+  // An unfinished retry from an earlier day must not replace today's daily run.
+  for (let cleared = 0; job && cleared < 5; cleared++) {
+    const previous = job.result as { partialRetry?: { startedAt?: string } } | null | undefined;
+    const retryStarted = previous?.partialRetry?.startedAt;
+    if (!previous?.partialRetry) break;
+
+    const started = Date.parse(retryStarted || '');
+    const now = new Date();
+    if (Number.isFinite(started) && new Date(started).toISOString().slice(0, 10) === now.toISOString().slice(0, 10)) {
+      break;
+    }
+
+    await SupabaseStoryStore.completeStoryGenerationJob(job.id, {
+      ...(job.result as Record<string, unknown>),
+      partialRetrySkipped: 'retry-expired'
+    });
+    job = await SupabaseStoryStore.claimStoryGenerationJob(workerId);
+  }
+
   if (!job) {
     await SupabaseStoryStore.enqueueStoryGenerationJob({
       triggeredBy,

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getAllStories } from '@/src/utils/stories';
 import { Story } from '@/types/Story';
-import { getCategoryUrl, getCountryUrl } from '@/src/utils/url';
+import { CATEGORIES } from '@/src/config/categories';
+import { getCountrySlugsWithStories } from '@/src/utils/countryRoutes';
+import { filterCategoriesWithStories, getCategoriesWithStories } from '@/src/utils/categoryAvailability';
 
 export const revalidate = 86400;
 
@@ -21,8 +23,13 @@ function safeIsoDate(value: Date | string): string {
 
 export async function GET() {
   try {
-    const stories = await getAllStories();
+    const [stories, availableCategories] = await Promise.all([
+      getAllStories(),
+      getCategoriesWithStories(),
+    ]);
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.globaltravelreport.com';
+    const validCategories = filterCategoriesWithStories(CATEGORIES, availableCategories);
+    const validCountrySlugs = getCountrySlugsWithStories(stories);
 
     // Generate sitemap XML
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
@@ -74,17 +81,17 @@ export async function GET() {
   </url>`).join('')}
 
   <!-- Category pages -->
-  ${Array.from(new Set(stories.map(story => story.category))).map(category => `
+  ${validCategories.map(category => `
   <url>
-    <loc>${escapeXml(getCategoryUrl(category, true))}</loc>
+    <loc>${escapeXml(`${baseUrl}/categories/${category.slug}`)}</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>`).join('')}
 
   <!-- Country pages -->
-  ${Array.from(new Set(stories.map(story => story.country))).map(country => `
+  ${validCountrySlugs.map(countrySlug => `
   <url>
-    <loc>${escapeXml(getCountryUrl(country, true))}</loc>
+    <loc>${escapeXml(`${baseUrl}/countries/${countrySlug}`)}</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>`).join('')}

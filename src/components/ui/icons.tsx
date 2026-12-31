@@ -1,3 +1,5 @@
+'use client';
+
 // Custom SVG Icon Library for Global Travel Report
 // This file contains all custom icons used throughout the application
 

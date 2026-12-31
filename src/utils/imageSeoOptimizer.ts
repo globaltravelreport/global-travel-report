@@ -123,7 +123,7 @@ export function generateSeoCaption(story: Story): string {
 export function generateImageMetadata(story: Story, siteUrl: string = 'https://www.globaltravelreport.com'): any {
   const imageUrl = story.imageUrl?.startsWith('http')
     ? story.imageUrl
-    : `${siteUrl}${story.imageUrl || '/images/default-story.jpg'}`;
+    : `${siteUrl}${story.imageUrl || '/images/fallback.jpg'}`;
 
   const altText = generateSeoAltText(story);
   const caption = generateSeoCaption(story);

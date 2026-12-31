@@ -1,21 +1,51 @@
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { StoryCard } from '@/components/stories/StoryCard';
 import { getStoriesByCountry, getAllStories } from '@/src/utils/stories';
-import { Story } from '@/types/Story';
 import type { Metadata } from 'next';
 import { slugify } from '@/src/utils/url';
 import { toStoryCards } from '@/src/utils/storyCards';
 
 export const revalidate = 3600;
 
-// Define the params type for Next.js 15
 type CountryParams = {
   country: string;
 };
 
+function decodeCountryParam(raw: string): string {
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = raw;
+  }
+  return decoded
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+const getCountryStories = cache(async (countryParam: string) => {
+  const country = decodeCountryParam(countryParam);
+  const allStories = await getAllStories();
+  const storiesResult = getStoriesByCountry(allStories, country, { page: 1, limit: 500 });
+  return { country, stories: storiesResult.data };
+});
+
 export async function generateMetadata({ params }: { params: Promise<CountryParams> }): Promise<Metadata> {
   const { country: countryParam } = await params;
-  const country = countryParam.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+  const { country, stories } = await getCountryStories(countryParam);
+
+  if (stories.length === 0) {
+    return {
+      title: 'Country Not Found - Global Travel Report',
+      description: 'The requested country page could not be found.',
+      robots: { index: false, follow: false },
+    };
+  }
 
   return {
     title: `${country} Travel Stories`,
@@ -33,10 +63,7 @@ export async function generateMetadata({ params }: { params: Promise<CountryPara
 
 export default async function CountryPage({ params }: { params: Promise<CountryParams> }) {
   const { country: countryParam } = await params;
-  const country = countryParam.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
-  const allStories = await getAllStories();
-  const storiesResult = getStoriesByCountry(allStories, country);
-  const stories = storiesResult.data;
+  const { country, stories } = await getCountryStories(countryParam);
 
   if (stories.length === 0) {
     notFound();
