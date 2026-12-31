@@ -68,7 +68,7 @@ export default async function CountriesIndexPage() {
 
   return (
     <div className="bg-gradient-to-b from-gray-50 to-white">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
         <nav aria-label="Breadcrumb" className="mb-8 text-sm text-gray-600">
           <ol className="flex items-center gap-2">

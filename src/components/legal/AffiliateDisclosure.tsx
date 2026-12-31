@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * Affiliate Disclosure Component
  *

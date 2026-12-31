@@ -189,7 +189,7 @@ export function MostViewedThisWeek({
       {/* View All Link */}
       <div className="mt-4 pt-4 border-t border-gray-200">
         <Link
-          href="/analytics/most-viewed"
+          href="/stories"
           className="text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1"
         >
           View all analytics

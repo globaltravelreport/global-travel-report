@@ -24,12 +24,16 @@ const RSS_NAMESPACES = {
  * @returns Escaped text safe for XML
  */
 function escapeXml(text: string): string {
-  return text
+  return String(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function escapeCdata(text: string): string {
+  return String(text || '').replace(/\]\]>/g, ']]]]><![CDATA[>');
 }
 
 /**
@@ -61,7 +65,8 @@ export async function GET(request: Request) {
   // Get the URL to check for category parameter
   const { searchParams } = new URL(request.url);
   const categorySlug = searchParams.get('category');
-  const limit = parseInt(searchParams.get('limit') || '20', 10);
+  const rawLimit = parseInt(searchParams.get('limit') || '20', 10);
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 50) : 20;
 
   // Get all stories
   const stories = await getAllStories();
@@ -99,8 +104,9 @@ export async function GET(request: Request) {
     ? `Latest ${categoryInfo.name.toLowerCase()} travel stories and insights from Global Travel Report`
     : 'Latest travel stories and insights from around the world';
 
-  const feedUrl = categorySlug
-    ? `${baseUrl}/rss.xml?category=${categorySlug}`
+  const safeCategoryParam = categoryInfo ? categoryInfo.slug : (categorySlug ? encodeURIComponent(categorySlug) : '');
+  const feedUrl = safeCategoryParam
+    ? `${baseUrl}/rss.xml?category=${safeCategoryParam}`
     : `${baseUrl}/rss.xml`;
 
   const rss = `<?xml version="1.0" encoding="UTF-8" ?>
@@ -119,7 +125,7 @@ export async function GET(request: Request) {
       <description>${escapeXml(feedDescription)}</description>
       <language>en-au</language>
       <lastBuildDate>${formatRssDate(new Date())}</lastBuildDate>
-      <atom:link href="${feedUrl}" rel="self" type="application/rss+xml" />
+      <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />
       <copyright>Copyright ${new Date().getFullYear()} Global Travel Report</copyright>
       <managingEditor>editorial@globaltravelreport.com (Global Travel Report)</managingEditor>
       <webMaster>editorial@globaltravelreport.com (Global Travel Report)</webMaster>
@@ -141,7 +147,7 @@ export async function GET(request: Request) {
         // Prepare image data
         const imageUrl = story.imageUrl?.startsWith('http')
           ? story.imageUrl
-          : `${baseUrl}${story.imageUrl || '/images/default-story.jpg'}`;
+          : `${baseUrl}${story.imageUrl || '/images/fallback.jpg'}`;
 
         // Prepare photographer credit
         const photographerCredit = story.photographer
@@ -168,23 +174,23 @@ export async function GET(request: Request) {
 
         // Enhance content with social sharing buttons if content exists
         const enhancedContent = story.content
-          ? `<content:encoded><![CDATA[${cleanHtml(story.content)}${socialSharingHtml}]]></content:encoded>`
+          ? `<content:encoded><![CDATA[${escapeCdata(cleanHtml(story.content) + socialSharingHtml)}]]></content:encoded>`
           : '';
 
         return `
         <item>
           <title>${escapeXml(story.title)}</title>
-          <link>${baseUrl}/stories/${story.slug}</link>
-          <description><![CDATA[${story.excerpt}]]></description>
+          <link>${escapeXml(`${baseUrl}/stories/${story.slug}`)}</link>
+          <description><![CDATA[${escapeCdata(story.excerpt)}]]></description>
           ${enhancedContent}
           <pubDate>${formatRssDate(story.publishedAt)}</pubDate>
-          <guid isPermaLink="true">${baseUrl}/stories/${story.slug}</guid>
+          <guid isPermaLink="true">${escapeXml(`${baseUrl}/stories/${story.slug}`)}</guid>
           <dc:publisher>Global Travel Report</dc:publisher>
           <dc:rights>Copyright ${new Date().getFullYear()} Global Travel Report</dc:rights>
           ${story.category ? `<category>${escapeXml(story.category)}</category>` : ''}
           ${story.tags?.map(tag => `<category>${escapeXml(tag)}</category>`).join('') || ''}
           ${story.country ? `<category domain="country">${escapeXml(story.country)}</category>` : ''}
-          <wfw:commentRss>${commentFeedUrl}</wfw:commentRss>
+          <wfw:commentRss>${escapeXml(commentFeedUrl)}</wfw:commentRss>
           <slash:comments>0</slash:comments>
           ${geoRssTag}
           ${imageUrl ? `

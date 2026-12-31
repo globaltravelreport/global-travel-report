@@ -200,7 +200,7 @@ export function SearchForm({
         <Button type="submit">Search</Button>
 
         <Popover>
-          <PopoverTrigger>
+          <PopoverTrigger asChild>
             <Button
               type="button"
               variant={hasActiveFilters() ? "default" : "outline"}
@@ -319,7 +319,7 @@ export function SearchForm({
                       <div className="space-y-1">
                         <Label htmlFor="fromDate">From</Label>
                         <Popover>
-                          <PopoverTrigger>
+                          <PopoverTrigger asChild>
                             <Button
                               id="fromDate"
                               variant="outline"
@@ -346,7 +346,7 @@ export function SearchForm({
                       <div className="space-y-1">
                         <Label htmlFor="toDate">To</Label>
                         <Popover>
-                          <PopoverTrigger>
+                          <PopoverTrigger asChild>
                             <Button
                               id="toDate"
                               variant="outline"
