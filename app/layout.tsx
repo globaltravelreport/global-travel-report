@@ -93,7 +93,10 @@ export const metadata: Metadata = {
     },
   },
   verification: {
-    google: process.env.GOOGLE_SITE_VERIFICATION,
+    google:
+      process.env.GOOGLE_SITE_VERIFICATION && process.env.GOOGLE_SITE_VERIFICATION !== 'cjxq-6QekpapciiyU8CLsJoGVd9uo-GadQtqEdRhwF0'
+        ? [process.env.GOOGLE_SITE_VERIFICATION, 'cjxq-6QekpapciiyU8CLsJoGVd9uo-GadQtqEdRhwF0']
+        : 'cjxq-6QekpapciiyU8CLsJoGVd9uo-GadQtqEdRhwF0',
     yandex: process.env.YANDEX_VERIFICATION,
     yahoo: process.env.YAHOO_VERIFICATION,
   },
