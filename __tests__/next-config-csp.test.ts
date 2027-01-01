@@ -23,7 +23,7 @@ describe('Google Analytics Content Security Policy (next.config.js)', () => {
     );
   }
 
-  it('enforces a policy that allows GA4 collection requests', async () => {
+  it('enforces a policy that allows GA4 collection and AdSense quality requests', async () => {
     const csp = await directives();
     expect(csp['connect-src']).toEqual(
       expect.arrayContaining([
@@ -31,8 +31,10 @@ describe('Google Analytics Content Security Policy (next.config.js)', () => {
         'https://www.google-analytics.com',
         'https://www.googletagmanager.com',
         'https://*.google-analytics.com',
+        'https://analytics.google.com',
         'https://*.analytics.google.com',
         'https://*.googletagmanager.com',
+        'https://*.adtrafficquality.google',
       ])
     );
     expect(csp['connect-src']).not.toEqual(expect.arrayContaining(['*']));

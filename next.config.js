@@ -17,6 +17,7 @@ function buildCSP({ nonce = '', env = 'production', reportOnly = false } = {}) {
     'https://static.cloudflareinsights.com', // Cloudflare Analytics
     'https://pagead2.googlesyndication.com',
     'https://www.googleadservices.com',
+    'https://*.adtrafficquality.google',
     "'unsafe-inline'", // Allow inline scripts for Next.js hydration
   ].filter(Boolean).join(' ');
   const styleSrc = [
@@ -50,7 +51,9 @@ function buildCSP({ nonce = '', env = 'production', reportOnly = false } = {}) {
     'https://www.google-analytics.com',
     'https://www.googletagmanager.com',
     'https://*.google-analytics.com',
+    'https://analytics.google.com',
     'https://*.analytics.google.com',
+    'https://*.adtrafficquality.google',
     'https://*.googletagmanager.com',
     'https://api.unsplash.com',
     'https://vitals.vercel-insights.com',

@@ -41,7 +41,7 @@ const AFFILIATE_PROVIDERS: Record<string, AffiliateProvider> = {
     name: 'Saily',
     baseUrl: 'https://go.saily.site/aff_c?offer_id=101&aff_id=8736',
     affiliateId: '',
-    logoUrl: '/images/affiliates/saily-logo.png',
+    logoUrl: '/images/affiliates/saily-logo.svg',
     description: 'Stay connected worldwide with affordable international SIM cards and eSIMs'
   },
   nordvpn: {
@@ -49,7 +49,7 @@ const AFFILIATE_PROVIDERS: Record<string, AffiliateProvider> = {
     name: 'Nord VPN',
     baseUrl: 'https://go.nordpass.io/aff_c?offer_id=488&aff_id=123038&url_id=9356',
     affiliateId: '',
-    logoUrl: '/images/affiliates/nordvpn-logo.png',
+    logoUrl: '/images/affiliates/nordvpn-logo.svg',
     description: 'Secure your internet connection while traveling'
   }
 };

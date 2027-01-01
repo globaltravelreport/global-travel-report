@@ -17,6 +17,7 @@ import { ClientLayoutWrapper } from './ClientLayoutWrapper';
 import { Suspense } from 'react';
 import SWMount from './SWMount';
 import Script from 'next/script';
+import { buildGaInitScript } from '../src/lib/consentMode';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', preload: false });
 // Editorial serif for headlines and the masthead.
@@ -133,28 +134,17 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Global Travel Report" />
         
-        {/* Google Analytics */}
+        {/* Google Analytics with Consent Mode v2 */}
         <Script
           src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-          strategy="lazyOnload"
+          strategy="afterInteractive"
         />
-        <Script id="google-analytics" strategy="lazyOnload">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${gaId}', {
-              anonymize_ip: true,
-              allow_ad_features: false,
-              allow_google_signals: false,
-              allow_ad_personalization_signals: false
-            });
-          `}
+        <Script id="google-analytics" strategy="afterInteractive">
+          {buildGaInitScript(gaId)}
         </Script>
-        <Script
-          id="adsense"
+        <script
+          async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4005772594728149"
-          strategy="lazyOnload"
           crossOrigin="anonymous"
         />
 
