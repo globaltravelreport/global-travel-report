@@ -46,11 +46,7 @@ const AffiliatePartners: React.FC<AffiliatePartnersProps> = ({
 
   // Track affiliate link clicks for analytics
   const handleAffiliateClick = (partnerName: string, url: string) => {
-    // Track the click event using our analytics utility
     if (typeof window !== 'undefined') {
-      // Log for debugging (remove in production)
-      console.log(`Affiliate click tracked: ${partnerName} -> ${url}`);
-
       // Track with Google Analytics if available
       if (window.gtag) {
         window.gtag('event', 'affiliate_click', {
@@ -60,6 +56,21 @@ const AffiliatePartners: React.FC<AffiliatePartnersProps> = ({
           value: 1
         });
       }
+
+      // Persist click server-side without blocking navigation
+      const slug = partnerName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      fetch('/api/analytics/affiliate-click', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          productId: `partner-${slug || 'unknown'}`,
+          provider: partnerName,
+          source: 'affiliate-partners-section',
+          url,
+          timestamp: new Date().toISOString(),
+        }),
+      }).catch(() => {});
     }
 
     // Let the anchor perform the single, user-initiated navigation.
